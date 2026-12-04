@@ -1,0 +1,121 @@
+"use client";
+
+import { Maximize2, Pause, Play, ScanLine } from "lucide-react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { decodeConfiguration } from "@/lib/configurator/configuration";
+import type { PriceTable } from "@/lib/configurator/pricing";
+import { useConfigurator } from "@/lib/configurator/store";
+import { IconButton } from "@/components/ui";
+import { SafeViewer } from "@/components/viewer/SafeViewer";
+import { BottomBar, Toast } from "./BottomBar";
+import { ModelTabs, Scrubber, StepMenu } from "./controls";
+import { EngravingPanel, InlayPanel, MetalPanel, ModelPanel, SizePanel, StonePanel } from "./panels";
+
+
+function ViewerTools({ stage }: { stage: React.RefObject<HTMLDivElement | null> }) {
+  const autoRotate = useConfigurator(s => s.autoRotate);
+  const toggleAutoRotate = useConfigurator(s => s.toggleAutoRotate);
+  const requestView = useConfigurator(s => s.requestView);
+  return (
+    <div className="absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3 max-sm:gap-2 max-sm:[&>button]:size-11">
+      <IconButton aria-label="Reset view" title="Reset view" onClick={() => requestView("three")}>
+        <ScanLine className="size-5" strokeWidth={1.6} />
+      </IconButton>
+      <IconButton aria-label={autoRotate ? "Stop rotating" : "Rotate automatically"} title="Auto-rotate"
+        aria-pressed={autoRotate} onClick={toggleAutoRotate}>
+        {autoRotate ? <Pause className="size-5" strokeWidth={1.6} /> : <Play className="size-5" strokeWidth={1.6} />}
+      </IconButton>
+      <IconButton aria-label="Full screen" title="Full screen"
+        onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())}>
+        <Maximize2 className="size-5" strokeWidth={1.6} />
+      </IconButton>
+    </div>
+  );
+}
+
+function OrbitScrubbers() {
+  const orbit = useConfigurator(s => s.orbit);
+  const commandOrbit = useConfigurator(s => s.commandOrbit);
+  return (
+    <>
+      <div className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2">
+        <Scrubber orientation="horizontal" label="Rotate ring" min={0} max={360}
+          value={orbit.azimuth} onChange={azimuth => commandOrbit({ azimuth })} />
+      </div>
+      <div className="absolute right-2 top-1/2 z-10 -translate-y-1/2 max-lg:hidden">
+        <Scrubber orientation="vertical" label="Tilt ring" min={5} max={95}
+          value={orbit.polar} onChange={polar => commandOrbit({ polar })} />
+      </div>
+    </>
+  );
+}
+
+function ActivePanel({ prices }: { prices: PriceTable }) {
+  const step = useConfigurator(s => s.step);
+  switch (step) {
+    case "model": return <ModelPanel prices={prices} />;
+    case "metal": return <MetalPanel prices={prices} />;
+    case "inlay": return <InlayPanel />;
+    case "stones": return <StonePanel />;
+    case "engraving": return <EngravingPanel prices={prices} />;
+    case "size": return <SizePanel />;
+  }
+}
+
+const DESKTOP = "(min-width: 1024px)";
+/** True on wide screens, where the panels live in the right-hand column. */
+function useIsDesktop() {
+  return useSyncExternalStore(
+    cb => { const m = matchMedia(DESKTOP); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
+    () => matchMedia(DESKTOP).matches,
+    () => true,
+  );
+}
+
+export function Configurator({ prices }: { prices: PriceTable }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const desktop = useIsDesktop();
+  const load = useConfigurator(s => s.load);
+
+  // Open a shared design from ?c=...
+  useEffect(() => {
+    const code = new URLSearchParams(location.search).get("c");
+    const config = code && decodeConfiguration(code);
+    if (config) load(config);
+  }, [load]);
+
+  return (
+    <main className="grid gap-4 px-3 pb-4 pt-5 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <ModelTabs />
+
+        <div className="flex min-h-[440px] flex-1 gap-2 lg:min-h-[540px]">
+          <div ref={stage} className="relative min-w-0 flex-1 bg-transparent [&:fullscreen]:bg-[#ece8e0]">
+            <div className="absolute inset-0 lg:left-16"><SafeViewer /></div>
+            <ViewerTools stage={stage} />
+            <OrbitScrubbers />
+          </div>
+          <StepMenu className="w-[240px] shrink-0 flex-col items-end self-center max-lg:hidden" />
+        </div>
+
+        <StepMenu className="scrollbar-none -mx-1 overflow-x-auto px-1 lg:hidden" />
+        {!desktop && <Panels prices={prices} />}
+
+        <BottomBar prices={prices} />
+      </div>
+
+      {desktop && (
+        <aside>
+          <div className="sticky top-4 flex max-h-[calc(100vh-2rem)] flex-col gap-3 overflow-y-auto rounded-[32px] bg-white/35 p-3">
+            <Panels prices={prices} />
+          </div>
+        </aside>
+      )}
+      <Toast />
+    </main>
+  );
+}
+
+function Panels({ prices }: { prices: PriceTable }) {
+  return <div className="flex flex-col gap-3"><ActivePanel prices={prices} /></div>;
+}

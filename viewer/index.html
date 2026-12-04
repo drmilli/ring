@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring model viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; font: 14px system-ui, sans-serif; color: #222; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui { position: fixed; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #ui button, #ui select { padding: 6px 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
+  #info { position: fixed; bottom: 12px; left: 12px; white-space: pre; font: 12px ui-monospace, monospace; color: #555; }
+  body.grid #ui, body.grid #info { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <select id="model"></select>
+  <button data-view="face">Face</button>
+  <button data-view="side">Side</button>
+  <button data-view="inside">Inside</button>
+  <button data-view="three">3/4</button>
+  <label><input type="checkbox" id="areas"> Show engraving areas</label>
+</div>
+<div id="info"></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+// Usage: serve the project root, open /viewer/
+//   ?grid            all eight rings side by side (used for screenshots)
+//   &view=face|side|inside|three   camera angle for the grid
+//   &areas           tint the engraving areas so their placement is visible
+const MODELS = ["UN-0085","UN-0086","UN-0087","UN-0088","UN-0089","UN-0090","UN-0091","UN-0092"];
+const params = new URLSearchParams(location.search);
+const grid = params.has("grid");
+document.body.classList.toggle("grid", grid);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // the GLBs are meshopt-compressed
+
+// Camera directions; the ring's finger axis is Z and the face points +Y.
+const VIEWS = {
+  face:   new THREE.Vector3(0, 1, 0.0001),
+  side:   new THREE.Vector3(1, 0.15, 0),
+  inside: new THREE.Vector3(0, -0.15, 1),
+  three:  new THREE.Vector3(0.75, 0.8, 1),
+};
+
+function makeScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xffffff);
+  scene.environment = envMap;
+  return scene;
+}
+
+function styleAreas(root, show) {
+  root.traverse(o => {
+    if (o.isMesh && o.name.startsWith("EngravingArea")) {
+      o.material.color.set(o.name.endsWith("Face") ? 0xff3366 : 0x3388ff);
+      o.material.opacity = show ? 0.45 : 0;
+      o.material.side = THREE.DoubleSide;
+    }
+  });
+}
+
+function frame(camera, root, dir) {
+  const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere());
+  const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+  camera.position.copy(sphere.center).addScaledVector(dir.clone().normalize(), dist);
+  camera.near = dist / 100; camera.far = dist * 10;
+  camera.lookAt(sphere.center);
+  camera.updateProjectionMatrix();
+  return sphere.center;
+}
+
+const load = id => loader.loadAsync(`../public/models/${id}${params.get("suffix") ?? ""}.glb`).then(g => g.scene);
+
+if (grid) {
+  const dir = VIEWS[params.get("view") || "three"];
+  const cells = await Promise.all(MODELS.map(async id => {
+    const scene = makeScene();
+    const root = await load(id);
+    styleAreas(root, params.has("areas"));
+    scene.add(root);
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.001, 1);
+    frame(camera, root, dir);
+    return { scene, camera };
+  }));
+  const cols = 4, rows = 2, w = innerWidth / cols, h = innerHeight / rows;
+  renderer.setScissorTest(true);
+  cells.forEach(({ scene, camera }, i) => {
+    const x = (i % cols) * w, y = innerHeight - (Math.floor(i / cols) + 1) * h;
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+    renderer.render(scene, camera);
+  });
+  document.title = "rendered";
+} else {
+  const scene = makeScene();
+  const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.001, 1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  let current = null;
+  const select = document.getElementById("model");
+  const areas = document.getElementById("areas");
+  MODELS.forEach(id => select.add(new Option(id, id)));
+  select.value = params.get("model") || MODELS[0];
+
+  async function show(id) {
+    if (current) scene.remove(current);
+    current = await load(id);
+    styleAreas(current, areas.checked);
+    scene.add(current);
+    setView(params.get("view") || "three");
+    const ring = current.getObjectByName("Ring");
+    const nodes = ring.children.map(c => c.name).join(", ");
+    document.getElementById("info").textContent =
+      `${id}\nnodes: ${nodes}\ncapabilities: ${JSON.stringify(ring.userData.capabilities)}`;
+  }
+  function setView(name) { controls.target.copy(frame(camera, current, VIEWS[name])); }
+
+  select.onchange = () => show(select.value);
+  areas.onchange = () => styleAreas(current, areas.checked);
+  document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+  addEventListener("resize", () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  await show(select.value);
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>

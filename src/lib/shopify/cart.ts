@@ -1,0 +1,107 @@
+import {
+  ENGRAVING_FONTS, INLAYS, MODELS, STONES, coatingById, finishById,
+} from "@/data/catalog";
+import {
+  encodeConfiguration, type RingConfiguration,
+} from "@/lib/configurator/configuration";
+import { engravedZones } from "@/lib/configurator/pricing";
+import { storefront } from "./client";
+import { fetchRingProducts, findVariant } from "./products";
+
+export interface CartSummary {
+  id: string;
+  checkoutUrl: string;
+  totalQuantity: number;
+  subtotal: { amount: string; currencyCode: string };
+}
+
+const CART_FIELDS = `id checkoutUrl totalQuantity cost { subtotalAmount { amount currencyCode } }`;
+
+type RawCart = {
+  id: string; checkoutUrl: string; totalQuantity: number;
+  cost: { subtotalAmount: { amount: string; currencyCode: string } };
+};
+const summary = (c: RawCart): CartSummary => ({
+  id: c.id, checkoutUrl: c.checkoutUrl, totalQuantity: c.totalQuantity, subtotal: c.cost.subtotalAmount,
+});
+
+const fontLabel = (id: string) => ENGRAVING_FONTS.find(f => f.id === id)?.label ?? id;
+
+/**
+ * Line-item properties stored with the order, so the workshop sees the full
+ * configuration. "_configuration" (hidden from customers by most themes) holds
+ * the encoded design for re-opening it in the configurator.
+ */
+function attributesFor(c: RingConfiguration) {
+  const attrs: { key: string; value: string }[] = [
+    { key: "Model", value: MODELS[c.modelId].name },
+    { key: "Coating", value: coatingById(c.coatingId).label },
+    { key: "Face finish", value: finishById(c.finish.face).label },
+    { key: "Band finish", value: finishById(c.finish.shank).label },
+    { key: "Size (US)", value: String(c.size) },
+  ];
+  if (c.inlayId) attrs.push({ key: "Inlay", value: INLAYS.find(i => i.id === c.inlayId)!.label });
+  if (c.stoneId) attrs.push({ key: "Stones", value: STONES.find(s => s.id === c.stoneId)!.label });
+  if (c.engraving.face.text.trim()) {
+    attrs.push({ key: "Engraving (face)", value: c.engraving.face.text.trim() });
+    attrs.push({ key: "Engraving font (face)", value: fontLabel(c.engraving.face.font) });
+  }
+  if (c.engraving.inner.text.trim()) {
+    attrs.push({ key: "Engraving (inside)", value: c.engraving.inner.text.trim() });
+    attrs.push({ key: "Engraving font (inside)", value: fontLabel(c.engraving.inner.font) });
+  }
+  attrs.push({ key: "_configuration", value: encodeConfiguration(c) });
+  return attrs;
+}
+
+export class CartError extends Error {}
+
+/** Adds a configured ring (and its engraving service line) to the cart. */
+export async function addConfiguredRing(c: RingConfiguration, cartId?: string): Promise<CartSummary> {
+  const { byModel, engraving } = await fetchRingProducts();
+  const variant = findVariant(byModel[c.modelId], c.coatingId, c.size);
+  if (!variant?.availableForSale) throw new CartError("This combination is not available.");
+
+  const lines = [{ merchandiseId: variant.id, quantity: 1, attributes: attributesFor(c) }];
+  const zones = engravedZones(c);
+  const engravingVariant = engraving?.variants.nodes[0];
+  if (zones.length && engravingVariant) {
+    lines.push({
+      merchandiseId: engravingVariant.id,
+      quantity: zones.length,
+      attributes: [{ key: "For", value: `${MODELS[c.modelId].name}, ${zones.join(" + ")}` }],
+    });
+  }
+
+  if (cartId) {
+    const data = await storefront<{
+      cartLinesAdd: { cart: RawCart | null; userErrors: { message: string }[] };
+    }>(
+      `mutation Add($cartId: ID!, $lines: [CartLineInput!]!) {
+        cartLinesAdd(cartId: $cartId, lines: $lines) { cart { ${CART_FIELDS} } userErrors { message } }
+      }`,
+      { cartId, lines },
+    );
+    if (data.cartLinesAdd.cart) return summary(data.cartLinesAdd.cart);
+    // An expired or completed cart falls through to a new one.
+  }
+
+  const data = await storefront<{
+    cartCreate: { cart: RawCart | null; userErrors: { message: string }[] };
+  }>(
+    `mutation Create($lines: [CartLineInput!]!) {
+      cartCreate(input: { lines: $lines }) { cart { ${CART_FIELDS} } userErrors { message } }
+    }`,
+    { lines },
+  );
+  if (!data.cartCreate.cart) throw new CartError(data.cartCreate.userErrors.map(e => e.message).join("; "));
+  return summary(data.cartCreate.cart);
+}
+
+export async function getCart(cartId: string): Promise<CartSummary | null> {
+  const data = await storefront<{ cart: RawCart | null }>(
+    `query Cart($id: ID!) { cart(id: $id) { ${CART_FIELDS} } }`,
+    { id: cartId },
+  );
+  return data.cart ? summary(data.cart) : null;
+}

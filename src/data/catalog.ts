@@ -1,0 +1,138 @@
+// Product catalogue for the configurator: ring models, coatings, finishes and
+// options. Demo prices are placeholders; with Shopify connected, prices come from
+// the store (see src/lib/shopify/pricing.ts).
+
+export const MODEL_IDS = [
+  "UN-0085", "UN-0086", "UN-0087", "UN-0088",
+  "UN-0089", "UN-0090", "UN-0091", "UN-0092",
+] as const;
+export type ModelId = (typeof MODEL_IDS)[number];
+
+export type FinishId = "polished" | "satin" | "matte" | "brushed";
+export type EngravingZone = "face" | "inner";
+
+export interface RingModel {
+  id: ModelId;
+  name: string;
+  shape: string;
+  hasInlay: boolean;
+  hasStones: boolean;
+  engravingZones: EngravingZone[];
+  defaultFinish: { face: FinishId; shank: FinishId };
+  /** Shopify product handle. The product needs "Coating" and "Size" options. */
+  shopifyHandle: string;
+  demoPrice: number;
+}
+
+const model = (
+  id: ModelId, shape: string, demoPrice: number,
+  opts: Partial<Pick<RingModel, "hasInlay" | "hasStones" | "engravingZones" | "defaultFinish">> = {},
+): RingModel => ({
+  id,
+  name: `Signet ${id}`,
+  shape,
+  hasInlay: false,
+  hasStones: false,
+  engravingZones: ["face", "inner"],
+  defaultFinish: { face: "polished", shank: "polished" },
+  shopifyHandle: `signet-${id.toLowerCase()}`,
+  demoPrice,
+  ...opts,
+});
+
+// Features per docs.md section 1.3.
+export const MODELS: Record<ModelId, RingModel> = {
+  "UN-0085": model("UN-0085", "Square face, brushed sides", 189, {
+    defaultFinish: { face: "polished", shank: "brushed" },
+  }),
+  "UN-0086": model("UN-0086", "Square face, corner stone", 219, { hasStones: true }),
+  "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["inner"] }),
+  "UN-0088": model("UN-0088", "Round face", 179),
+  "UN-0089": model("UN-0089", "Oval face, centre inlay", 229, {
+    hasInlay: true, engravingZones: ["inner"],
+  }),
+  "UN-0090": model("UN-0090", "Cushion face, side inlay", 239, { hasInlay: true }),
+  "UN-0091": model("UN-0091", "Inlay with channel stones", 279, {
+    hasInlay: true, hasStones: true, engravingZones: ["inner"],
+  }),
+  "UN-0092": model("UN-0092", "Cushion face, stone line", 229, { hasStones: true }),
+};
+
+// Coatings from the BRAUNING coating sheet ("Unsere Beschichtungsmöglichkeiten").
+// Colours are sampled from the sheet's swatches. Three rows on the sheet are
+// crossed out and not offered.
+export interface CoatingFamily {
+  id: string;
+  name: string;
+  swatch: string;
+}
+
+export interface Coating {
+  id: string;
+  family: string;
+  label: string;
+  karat?: number;
+  /** Swatch colour for the UI, sampled from the coating sheet (sRGB). */
+  color: string;
+  /** Reflectance colour for the 3D material (sRGB). Photos of metal look darker
+   * and more saturated than the metal's own colour, so this is set separately. */
+  pbr: string;
+  /** Value of the Shopify "Coating" option for this coating. */
+  shopifyValue: string;
+  demoSurcharge: number;
+}
+
+export const COATING_FAMILIES: CoatingFamily[] = [
+  { id: "yellow-gold", name: "Yellow Gold", swatch: "#DFAA3E" },
+  { id: "rose-gold", name: "Rose Gold", swatch: "#C37E60" },
+  { id: "palladium", name: "Palladium", swatch: "#BFB9B6" },
+  { id: "ruthenium", name: "Black Ruthenium", swatch: "#413F40" },
+];
+
+export const COATINGS: Coating[] = [
+  { id: "gold-24k", family: "yellow-gold", karat: 24, label: "24 Karat Gold Plating",
+    color: "#EEBD50", pbr: "#FCC75E", shopifyValue: "24K Gold", demoSurcharge: 60 },
+  { id: "gold-18k", family: "yellow-gold", karat: 18, label: "18 Karat Gold Plating",
+    color: "#DFAA3E", pbr: "#F4CF86", shopifyValue: "18K Gold", demoSurcharge: 45 },
+  { id: "gold-14k", family: "yellow-gold", karat: 14, label: "14 Karat Gold Plating",
+    color: "#E8C27C", pbr: "#F1D7A2", shopifyValue: "14K Gold", demoSurcharge: 35 },
+  { id: "gold-9k", family: "yellow-gold", karat: 9, label: "9 Karat Gold Plating",
+    color: "#CFA062", pbr: "#EAD3AE", shopifyValue: "9K Gold", demoSurcharge: 25 },
+  { id: "rose-18k", family: "rose-gold", karat: 18, label: "18 Karat Rose Gold Plating",
+    color: "#C37E60", pbr: "#F0BCA2", shopifyValue: "18K Rose Gold", demoSurcharge: 45 },
+  { id: "palladium", family: "palladium", label: "Palladium Plating",
+    color: "#BFB9B6", pbr: "#DCD8D3", shopifyValue: "Palladium", demoSurcharge: 55 },
+  { id: "ruthenium", family: "ruthenium", label: "Black Ruthenium Plating",
+    color: "#413F40", pbr: "#5C5A58", shopifyValue: "Black Ruthenium", demoSurcharge: 40 },
+];
+
+export const coatingById = (id: string) => COATINGS.find(c => c.id === id) ?? COATINGS[1];
+
+export const FINISHES: { id: FinishId; label: string; roughness: number }[] = [
+  { id: "polished", label: "Polished", roughness: 0.06 },
+  { id: "satin", label: "Satin", roughness: 0.22 },
+  { id: "matte", label: "Matte", roughness: 0.45 },
+  { id: "brushed", label: "Brushed", roughness: 0.3 },
+];
+
+export const finishById = (id: FinishId) => FINISHES.find(f => f.id === id)!;
+
+// Inlay and stone options are still to be confirmed (docs.md section 16).
+export const INLAYS = [{ id: "onyx", label: "Black Onyx", color: "#0B0B0D" }];
+export const STONES = [{ id: "white", label: "White", color: "#FFFFFF" }];
+
+export const ENGRAVING_FONTS = [
+  { id: "serif", label: "Serif", cssVar: "--font-engrave-serif" },
+  { id: "sans", label: "Sans", cssVar: "--font-engrave-sans" },
+  { id: "script", label: "Script", cssVar: "--font-engrave-script" },
+] as const;
+export type EngravingFontId = (typeof ENGRAVING_FONTS)[number]["id"];
+
+export const ENGRAVING_LIMITS: Record<EngravingZone, number> = { face: 6, inner: 24 };
+export const DEMO_ENGRAVING_PRICE = 25;
+/** Shopify product handle for the engraving service, added as its own cart line. */
+export const ENGRAVING_HANDLE = "engraving";
+
+// US ring sizes. Shopify "Size" option values use the same numbers ("8", "8.5").
+export const SIZES = Array.from({ length: 17 }, (_, i) => 5 + i * 0.5);
+export const innerDiameterMm = (usSize: number) => 11.63 + 0.8128 * usSize;

@@ -1,0 +1,134 @@
+"use client";
+
+import { useGLTF } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useState } from "react";
+import * as THREE from "three";
+import {
+  INLAYS, STONES, coatingById, finishById, type EngravingZone, type FinishId,
+} from "@/data/catalog";
+import { useConfigurator } from "@/lib/configurator/store";
+import { drawEngraving, engravingAreaSize, fontFamily } from "./engravingTexture";
+
+export const RING_SCALE = 40; // GLB units are metres; 40x makes the ring ~1 unit tall
+
+const modelUrl = (id: string) => `/models/${id}.glb`;
+
+function applyFinish(mat: THREE.MeshPhysicalMaterial, finish: FinishId, dark: boolean) {
+  mat.roughness = finishById(finish).roughness + (dark ? 0.04 : 0);
+  // Brushed metal stretches highlights along the band.
+  mat.anisotropy = finish === "brushed" ? 0.8 : 0;
+  mat.needsUpdate = true;
+}
+
+function useMaterials() {
+  return useMemo(() => {
+    const metal = () => new THREE.MeshPhysicalMaterial({ metalness: 1, envMapIntensity: 1.2 });
+    const engraving = () =>
+      new THREE.MeshStandardMaterial({
+        transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.3,
+        polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide,
+      });
+    return {
+      face: metal(),
+      shank: metal(),
+      // Polished onyx: a black base with a clear, slightly subdued reflection so it
+      // stays black against the bright studio.
+      inlay: new THREE.MeshPhysicalMaterial({
+        roughness: 0.12, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.08,
+        specularIntensity: 0.35, envMapIntensity: 0.45,
+      }),
+      // Faceted stones as bright mirrors. Real refraction (transmission) costs a
+      // full extra render pass every frame, too much for weaker graphics chips.
+      stone: new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.02, envMapIntensity: 2.2 }),
+      engraving: { face: engraving(), inner: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
+    };
+  }, []);
+}
+
+/** Keeps an engraving area's canvas texture in sync with its text and font. */
+function useEngravingTexture(
+  mesh: THREE.Mesh | undefined, mat: THREE.MeshStandardMaterial,
+  text: string, fontId: string, ink: string, invalidate: () => void,
+) {
+  const [canvas] = useState(() => (typeof document === "undefined" ? null : document.createElement("canvas")));
+  const texture = useMemo(() => {
+    if (!canvas) return null;
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = false; // match glTF UV convention
+    t.anisotropy = 8;
+    return t;
+  }, [canvas]);
+  const size = useMemo(() => (mesh ? engravingAreaSize(mesh.geometry) : null), [mesh]);
+
+  useEffect(() => {
+    if (!canvas || !texture || !size) return;
+    let cancelled = false;
+    const family = fontFamily(fontId);
+    const draw = () => {
+      if (cancelled) return;
+      const [w, h] = [canvas.width, canvas.height];
+      drawEngraving(canvas, size, text, family, ink);
+      // A different model has a different area size; the GPU texture must be
+      // reallocated rather than updated in place.
+      if (canvas.width !== w || canvas.height !== h) texture.dispose();
+      texture.needsUpdate = true;
+      mat.map = texture;
+      mat.visible = text.trim().length > 0;
+      mat.needsUpdate = true;
+      invalidate(); // the viewer only draws on demand
+    };
+    draw();
+    // Redraw once the web font has loaded, in case the first draw used a fallback.
+    document.fonts.load(`48px ${family}`, text || "A").then(draw).catch(() => {});
+    return () => { cancelled = true; };
+  }, [canvas, texture, size, text, fontId, ink, mat, invalidate]);
+}
+
+export function RingModel() {
+  const config = useConfigurator(s => s.config);
+  const { scene } = useGLTF(modelUrl(config.modelId));
+  const mats = useMaterials();
+  // The canvas renders on demand; material changes made here must ask for a frame.
+  const invalidate = useThree(s => s.invalidate);
+
+  const { root, areas } = useMemo(() => {
+    const root = scene.clone(true);
+    const areas: Partial<Record<EngravingZone, THREE.Mesh>> = {};
+    root.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      switch (o.name) {
+        case "Face": o.material = mats.face; break;
+        case "Shank": o.material = mats.shank; break;
+        case "Inlay": o.material = mats.inlay; break;
+        case "Stones": o.material = mats.stone; break;
+        case "EngravingArea_Face": o.material = mats.engraving.face; areas.face = o; break;
+        case "EngravingArea_Inner": o.material = mats.engraving.inner; areas.inner = o; break;
+      }
+    });
+    return { root, areas };
+  }, [scene, mats]);
+
+  const coating = coatingById(config.coatingId);
+  const dark = coating.family === "ruthenium";
+  useEffect(() => {
+    for (const m of [mats.face, mats.shank]) m.color.set(coating.pbr);
+    applyFinish(mats.face, config.finish.face, dark);
+    applyFinish(mats.shank, config.finish.shank, dark);
+    invalidate();
+  }, [mats, coating.pbr, config.finish.face, config.finish.shank, dark, invalidate]);
+
+  useEffect(() => {
+    mats.inlay.color.set(INLAYS.find(i => i.id === config.inlayId)?.color ?? "#000");
+    mats.stone.color.set(STONES.find(s => s.id === config.stoneId)?.color ?? "#fff");
+    invalidate();
+  }, [mats, config.inlayId, config.stoneId, invalidate]);
+
+  // Engraving cuts through the plating: dark ink on light metals, light on black.
+  const ink = dark ? "rgba(205,205,205,0.92)" : "rgba(52,44,32,0.88)";
+  useEngravingTexture(areas.face, mats.engraving.face, config.engraving.face.text, config.engraving.face.font, ink, invalidate);
+  useEngravingTexture(areas.inner, mats.engraving.inner, config.engraving.inner.text, config.engraving.inner.font, ink, invalidate);
+
+  return <primitive object={root} scale={RING_SCALE} />;
+}

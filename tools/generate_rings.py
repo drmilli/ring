@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+"""
+Generate placeholder GLB models of the eight signet rings (UN-0085 - UN-0092).
+
+Each ring is described as a signed distance field (SDF) in millimetres, meshed with
+marching cubes, decimated, and written as a GLB that follows the node layout in
+docs.md section 5.2:
+
+    Ring
+      Shank                 band and shoulders (metal)
+      Face                  signet top plate (metal)
+      Inlay                 optional
+      Stones                optional
+      EngravingArea_Face    optional, transparent UV-mapped quad just above the face
+      EngravingArea_Inner   transparent UV-mapped strip just inside the band
+
+Shapes are approximations taken from the turntable reference videos. The real
+dimensions are still an open question (docs.md section 16), so the numbers in RINGS
+are estimates for a US size 8 ring. Positions are exported in metres (glTF units),
+Y up, finger axis along Z, signet face pointing +Y.
+
+Usage:
+    .venv/bin/python tools/generate_rings.py            # all eight
+    .venv/bin/python tools/generate_rings.py UN-0089    # one or more
+"""
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+import fast_simplification
+import numpy as np
+from skimage.measure import marching_cubes
+
+OUT_DIR = Path(__file__).resolve().parent.parent / "public" / "models"
+
+MM = 0.001          # mm -> metres on export
+R_IN = 9.07         # inner radius, US size 8 (18.14 mm inner diameter)
+T_BAND = 2.2        # band thickness at the bottom of the ring
+BAND_W = 6.0        # band width at the bottom of the ring
+RO = 0.25           # edge rounding radius (face edge, cut-outs)
+RB = 1.1            # rounding of the band's outer edges
+DOME = 0.5          # how much the band's outer surface crowns across its width
+LOFT_FLARE = 0.13   # how fast the shoulders widen below the face, per mm, as a fraction of the face width
+RC = 0.6            # comfort rounding of the finger-hole rims
+GRID = 0.11         # marching-cubes cell size (mm)
+TARGET_TRIS = 120000  # metal triangle budget per ring after decimation
+CREASE_DEG = None    # use mesh normals where they differ more than this from the SDF normal (None: never)
+INLAY_DEPTH = 0.7
+INLAY_MARGIN = 0.8  # metal rim between inlay ends and the face edge
+
+# Face shapes: ("rbox", half_x, half_z, corner_radius) or ("ellipse", half_x, half_z).
+# x runs across the finger, z along the finger.
+#
+# The body is one lofted solid, as in the reference videos:
+#   W   half-width of the ring seen along the finger, at its widest
+#   n   shape of that outline: 2 is the egg of a round signet, higher is boxier
+# The outline runs from the face edges out to W and round to the thin bottom of the
+# band; every horizontal section is the face outline stretched to that width, so the
+# shoulders flow into the face with no neck, and seen from the side the ring tapers
+# from the full face length to the band width at the bottom.
+RINGS = {
+    "UN-0085": dict(face=("rbox", 7.8, 7.8, 1.2), H=13.8, W=11.6, n=2.4,
+                    finish={"face": "polished", "shank": "brushed"}),
+    "UN-0086": dict(face=("rbox", 8.6, 8.6, 1.3), H=13.8, W=11.4, n=2.8,
+                    solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
+    "UN-0087": dict(pyramid=True, band_w=7.0, grid=0.075, tris=150000),
+    "UN-0088": dict(face=("ellipse", 8.6, 8.6), H=13.4, W=11.9, n=2.0, flare=0.24),
+    "UN-0089": dict(face=("ellipse", 7.0, 8.8), H=13.8, W=11.9, n=2.0, flare=0.24, inlay=(0.0, 2.4)),
+    "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
+                    face_area_x=(-4.0, 6.5)),
+    "UN-0091": dict(face=("rbox", 8.8, 7.6, 1.4), H=13.6, W=11.6, n=2.8, inlay=(0.0, 2.1),
+                    channels=[-7.5, 7.5]),
+    # The stone line on UN-0092 is unconfirmed (docs.md section 16, question 5).
+    "UN-0092": dict(face=("rbox", 8.0, 8.4, 2.6), H=13.6, W=11.6, n=2.5, channels=[6.7]),
+}
+
+# Engraving zones per docs.md section 1.3.
+FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0090", "UN-0092"}
+
+# UN-0087: a broad dome carrying a raised diamond with inward-curving sides. The
+# diamond top is a shallow four-facet pyramid with ridges running to its tips.
+DOME_C, DOME_R = 5.0, (9.8, 11.0, 10.5)
+PYR_A, PYR_APEX = 0.45, 17.6
+DIAMOND_RAISE = 0.9
+DIAMOND = (6.5, 7.5, 0.85)  # half-width across, half-length along the finger, side curvature
+
+
+# ---------------------------------------------------------------- SDF helpers
+
+def smin(a, b, k):
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+    return b + (a - b) * h - k * h * (1.0 - h)
+
+
+def smax(a, b, k):
+    return -smin(-a, -b, k)
+
+
+def rmax(a, b):
+    """Intersection that stays a true distance outside the shared edge.
+
+    Plain max() underestimates the distance near an edge, so offsetting it by RO
+    afterwards leaves the edge sharp, and a sharp edge meshes as a sawtooth.
+    With rmax, shapes built inset by RO and then offset by RO get genuinely
+    rounded edges of radius RO.
+    """
+    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0)
+
+
+def rbox2(x, z, hx, hz, r):
+    qx = np.abs(x) - (hx - r)
+    qz = np.abs(z) - (hz - r)
+    return (np.hypot(np.maximum(qx, 0), np.maximum(qz, 0))
+            + np.minimum(np.maximum(qx, qz), 0) - r)
+
+
+def ellipse2(x, z, a, b):
+    k0 = np.hypot(x / a, z / b)
+    k1 = np.hypot(x / (a * a), z / (b * b))
+    return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
+
+
+def superellipse(x, y, rx, ry, n):
+    """Approximate distance to |x/rx|^n + |y/ry|^n = 1 (the value over its gradient)."""
+    ax = np.abs(x) / rx + 1e-9
+    ay = np.abs(y) / ry + 1e-9
+    f = (ax ** n + ay ** n) ** (1 / n)
+    gx = f ** (1 - n) * ax ** (n - 1) / rx
+    gy = f ** (1 - n) * ay ** (n - 1) / ry
+    return (f - 1) / np.hypot(gx, gy)
+
+
+def ellipsoid(x, y, z, rx, ry, rz):
+    k0 = np.sqrt((x / rx) ** 2 + (y / ry) ** 2 + (z / rz) ** 2)
+    k1 = np.sqrt((x / rx ** 2) ** 2 + (y / ry ** 2) ** 2 + (z / rz ** 2) ** 2)
+    return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
+
+
+def face2d(spec, x, z):
+    kind, *p = spec["face"]
+    return rbox2(x, z, *p) if kind == "rbox" else ellipse2(x, z, *p)
+
+
+def face_half(spec):
+    if spec.get("pyramid"):
+        return 8.0, 8.0
+    return spec["face"][1], spec["face"][2]
+
+
+def pyramid(x, y, z):
+    n = math.sqrt(2 * PYR_A * PYR_A + 1)
+    return np.maximum.reduce([(sx * PYR_A * x + y + sz * PYR_A * z - PYR_APEX) / n
+                              for sx in (-1, 1) for sz in (-1, 1)])
+
+
+def diamond2d(x, z):
+    """Approximate distance to a diamond with concave sides (a p-norm ball, p < 1)."""
+    a, b, p = DIAMOND
+    g = (np.abs(x / a) ** p + np.abs(z / b) ** p) ** (1 / p) - 1.0
+    return g * min(a, b) * 0.5
+
+
+def inlay_region(spec, x, z):
+    xc, hw = spec["inlay"]
+    hz = face_half(spec)[1]
+    return np.maximum(rbox2(x - xc, z, hw, hz + 5, 0.0), face2d(spec, x, z) + INLAY_MARGIN)
+
+
+def channel_region(spec, xc, x, z):
+    return np.maximum(rbox2(x - xc, z, 0.65, 50.0, 0.0), face2d(spec, x, z) + 0.7)
+
+
+def top_of(spec):
+    return PYR_APEX if spec.get("pyramid") else spec["H"]
+
+
+def wedge_half(spec, y):
+    """Half-width of the ring along the finger axis at height y.
+
+    Seen from the side, the reference rings taper in a near-straight line from the
+    full face length at the top to the band width at the bottom.
+    """
+    wb2 = spec.get("band_w", BAND_W) / 2
+    hz = DOME_R[2] if spec.get("pyramid") else face_half(spec)[1]
+    t = np.clip((y + R_IN + T_BAND) / (top_of(spec) + R_IN + T_BAND), 0.0, 1.0)
+    return wb2 + (hz - wb2) * t ** 1.15
+
+
+def head_profile(spec):
+    """Centre height and radii of the superellipse outline seen along the finger.
+
+    It passes through the face edges (hx, H), is W wide at its centre and reaches
+    the bottom of the band, so the band is thin at the bottom and thick at the top.
+    """
+    hx = face_half(spec)[0]
+    W, n, H = spec["W"], spec["n"], spec["H"]
+    rb = R_IN + T_BAND
+    q = (1 - (hx / W) ** n) ** (1 / n)
+    c = (H - q * rb) / (1 + q)
+    return c, W, c + rb
+
+
+def body_sdf(spec, x, y, z):
+    """The ring without face plane, finger hole or cut-outs: the outline seen along
+    the finger, crowned across its width, cut to the tapering side profile, with
+    the band's outer edges rounded by RB."""
+    rho = np.hypot(x, y)
+    w = wedge_half(spec, y)
+    outer = rho - (R_IN + T_BAND)
+    if not spec.get("pyramid"):
+        c, rx, ry = head_profile(spec)
+        outer = smin(superellipse(x, y - c, rx, ry, spec["n"]), outer, 1.5)
+    outer = outer + DOME * np.minimum(np.abs(z) / w, 1.2) ** 2
+    return rmax(outer + RB, np.abs(z) - (w - RB)) - RB
+
+
+def loft_sdf(spec, x, y, z):
+    """The shoulders: a cone whose horizontal sections are the face outline,
+    flaring out from the face edge at a steady angle across the finger and
+    following the side taper along it. The outline seen along the finger trims it
+    to width, so a round face sweeps down into the band in one curve."""
+    hx, hz = face_half(spec)
+    sx = 1 + spec.get("flare", LOFT_FLARE) * np.maximum(spec["H"] - y, 0.0)
+    sz = wedge_half(spec, y) / hz
+    return face2d(spec, x / sx, z / sz) * np.minimum(sx, sz)
+
+
+def metal_sdf(spec, x, y, z):
+    """Distance to the metal. Everything is built inset by RO and offset at the
+    end, so every convex edge is rounded by RO; the finger-hole rims get the
+    larger comfort radius RC."""
+    rho = np.hypot(x, y)
+    band = body_sdf(spec, x, y, z) + RO
+    if spec.get("pyramid"):
+        rx, ry, rz = DOME_R
+        dome = ellipsoid(x, y - DOME_C, z, rx - RO, ry - RO, rz - RO)
+        # Raised diamond: the dome surface lifted by DIAMOND_RAISE inside the diamond
+        # outline, then cut by the pyramid planes so ridges run out to the tips.
+        lifted = ellipsoid(x, y - DOME_C, z, *(r + DIAMOND_RAISE - RO for r in DOME_R))
+        raised = np.maximum(rmax(rmax(lifted, pyramid(x, y, z)), diamond2d(x, z)), DOME_C - y)
+        d = smin(smin(band, dome, 2.5), raised, 0.6) - RO
+    else:
+        H = spec["H"]
+        d = rmax(rmax(band, loft_sdf(spec, x, y, z) + RO), y - (H - RO))
+        # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
+        if "inlay" in spec:
+            groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
+            d = rmax(d, RO - groove)
+        for xc in spec.get("channels", []):
+            ch = np.maximum(channel_region(spec, xc, x, z), (H - 0.55) - y)
+            d = rmax(d, RO - ch)
+        for cx, cz, r in spec.get("solo_stones", []):
+            seat = np.maximum(np.hypot(x - cx, z - cz) - r * 1.05, (H - 1.0) - y)
+            d = rmax(d, RO - seat)
+        d = d - RO
+    # Finger hole, with its rims rounded by the comfort radius RC.
+    return rmax(d + RC, (R_IN + RC) - rho) - RC
+
+
+def inlay_sdf(spec, x, y, z):
+    H, r = spec["H"], 0.08
+    slab = np.maximum(y - (H - 0.03 - r), (H - INLAY_DEPTH - 0.1 + r) - y)
+    return np.maximum(inlay_region(spec, x, z) + 0.01 + r, slab) - r
+
+
+def face_dist(spec, p):
+    if spec.get("pyramid"):
+        # Every surface point well inside the diamond footprint, above the finger
+        # hole, is on the raised diamond.
+        inside = (diamond2d(p[:, 0], p[:, 2]) < -0.05) & (p[:, 1] > DOME_C + 6)
+        return np.where(inside, 0.0, 1.0)
+    return p[:, 1] - spec["H"]
+
+
+# ---------------------------------------------------------------- meshing
+
+def gradient(fn, p, eps=0.01):
+    g = np.empty_like(p)
+    for i in range(3):
+        d = np.zeros(3)
+        d[i] = eps
+        a, b = p + d, p - d
+        g[:, i] = fn(a[:, 0], a[:, 1], a[:, 2]) - fn(b[:, 0], b[:, 1], b[:, 2])
+    return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+
+
+def tri_normals(p, f):
+    n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+def surface_mesh(fn, lo, hi, h, target):
+    axes = [np.arange(lo[i], hi[i] + h, h, dtype=np.float32) for i in range(3)]
+    vol = np.empty([len(a) for a in axes], np.float32)
+    X, Y, Z = np.meshgrid(axes[0], axes[1], axes[2][:16], indexing="ij")
+    for k0 in range(0, len(axes[2]), 16):
+        zs = axes[2][k0:k0 + 16]
+        sl = slice(0, len(zs))
+        vol[:, :, k0:k0 + len(zs)] = fn(X[:, :, sl], Y[:, :, sl],
+                                        np.broadcast_to(zs, X[:, :, sl].shape))
+    verts, faces, _, _ = marching_cubes(vol, 0.0, spacing=(h, h, h))
+    verts = verts.astype(np.float64) + np.array(lo)
+    faces = faces.astype(np.int64)
+
+    if len(faces) > target:
+        verts, faces = fast_simplification.simplify(verts, faces, target_count=target, agg=2)
+        verts = np.asarray(verts, np.float64)
+        faces = np.asarray(faces, np.int64)
+
+    for _ in range(3):  # pull vertices back onto the exact surface
+        d = fn(verts[:, 0], verts[:, 1], verts[:, 2])
+        verts -= d[:, None] * gradient(fn, verts)
+
+    cent = verts[faces].mean(axis=1)
+    if np.mean(np.sum(tri_normals(verts, faces) * gradient(fn, cent), axis=1)) < 0:
+        faces = faces[:, [0, 2, 1]]
+
+    # Smooth shading uses the SDF gradient, except near sharp edges: there the
+    # gradient jumps between neighbouring vertices and shades as a sawtooth, so
+    # fall back to the area-weighted mesh normal.
+    sdf_n = gradient(fn, verts)
+    fn_raw = np.cross(verts[faces[:, 1]] - verts[faces[:, 0]], verts[faces[:, 2]] - verts[faces[:, 0]])
+    mesh_n = np.zeros_like(verts)
+    for k in range(3):
+        np.add.at(mesh_n, faces[:, k], fn_raw)
+    mesh_n /= np.maximum(np.linalg.norm(mesh_n, axis=1, keepdims=True), 1e-12)
+    crease = np.sum(sdf_n * mesh_n, axis=1) < (math.cos(math.radians(CREASE_DEG)) if CREASE_DEG else -2)
+    normals = np.where(crease[:, None], mesh_n, sdf_n)
+    return verts, normals, faces
+
+
+def submesh(p, n, f, mask):
+    used, inv = np.unique(f[mask], return_inverse=True)
+    return p[used], n[used], inv.reshape(-1, 3)
+
+
+def orient_to(p, f, want):
+    """Flip triangles whose geometric normal disagrees with the wanted direction."""
+    bad = np.sum(tri_normals(p, f) * want, axis=1) < 0
+    f = f.copy()
+    f[bad] = f[bad][:, [0, 2, 1]]
+    return f
+
+
+def brilliant(r, n=16):
+    """Simplified round brilliant: table, kite crown facets, pavilion to a culet."""
+    ch, pd, rt = 0.32 * r, 0.86 * r, 0.56 * r
+    a = np.arange(n) * 2 * np.pi / n
+    g = np.stack([r * np.cos(a), np.zeros(n), r * np.sin(a)], 1)
+    t = np.stack([rt * np.cos(a + np.pi / n), np.full(n, ch), rt * np.sin(a + np.pi / n)], 1)
+    top, culet = np.array([0, ch, 0]), np.array([0, -pd, 0])
+    tris = []
+    for i in range(n):
+        j = (i + 1) % n
+        tris += [(top, t[i], t[j]), (g[i], g[j], t[i]), (t[i], g[j], t[j]), (g[i], culet, g[j])]
+    tris = np.array(tris, np.float64)
+    cent = tris.mean(axis=1)
+    nrm = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    flip = np.sum(nrm * (cent - [0, ch * 0.3, 0]), axis=1) < 0
+    tris[flip] = tris[flip][:, [0, 2, 1]]
+    return tris, ch
+
+
+def stones_mesh(spec):
+    H = spec.get("H", 0)
+    placed = []
+    for cx, cz, r in spec.get("solo_stones", []):
+        placed.append((cx, cz, r))
+    hz = face_half(spec)[1]
+    for xc in spec.get("channels", []):
+        r, pitch = 0.575, 1.3
+        span = 2 * (hz - 1.4)
+        count = int(span // pitch) + 1
+        for k in range(count):
+            placed.append((xc, -span / 2 + k * (span / max(count - 1, 1)), r))
+    if not placed:
+        return None
+    all_tris = []
+    for cx, cz, r in placed:
+        tris, ch = brilliant(r)
+        all_tris.append(tris + np.array([cx, H - 0.1 - ch, cz]))
+    tris = np.concatenate(all_tris)
+    p = tris.reshape(-1, 3)
+    nrm = np.repeat(tri_normals(p, np.arange(len(p)).reshape(-1, 3)), 3, axis=0)
+    return p, nrm, np.arange(len(p)).reshape(-1, 3), None
+
+
+def face_engraving_area(model, spec):
+    if model not in FACE_ENGRAVING:
+        return None
+    hx, hz = face_half(spec)
+    frac = spec.get("face_area", 0.62 if spec["face"][0] == "ellipse" else 0.7)
+    x0, x1 = spec.get("face_area_x", (-hx * frac, hx * frac))
+    z0, z1 = -hz * frac, hz * frac
+    y = spec["H"] + 0.02
+    p = np.array([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], np.float64)
+    uv = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], np.float64)
+    f = orient_to(p, np.array([[0, 1, 2], [0, 2, 3]]), np.array([0, 1, 0]))
+    return p, np.tile([0.0, 1.0, 0.0], (4, 1)), f, uv
+
+
+def inner_engraving_area(spec):
+    wb = spec.get("band_w", BAND_W)
+    hz = wb / 2 - 0.9
+    r = R_IN - 0.02
+    th = np.linspace(-math.pi / 2 - math.radians(135), -math.pi / 2 + math.radians(135), 97)
+    zs = np.array([-hz, hz])
+    T, Zg = np.meshgrid(th, zs, indexing="ij")
+    p = np.stack([r * np.cos(T), r * np.sin(T), Zg], -1).reshape(-1, 3)
+    nrm = np.stack([-np.cos(T), -np.sin(T), np.zeros_like(T)], -1).reshape(-1, 3)
+    uv = np.stack([(T - th[0]) / (th[-1] - th[0]), (Zg + hz) / (2 * hz)], -1).reshape(-1, 2)
+    f = []
+    for i in range(len(th) - 1):
+        a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2
+        f += [(a, b, c), (a, c, d)]
+    f = np.array(f)
+    cent = p[f].mean(axis=1)
+    want = -np.stack([cent[:, 0], cent[:, 1], np.zeros(len(f))], 1)
+    return p, nrm, orient_to(p, f, want), uv
+
+
+def cylindrical_uv(p):
+    return np.stack([np.arctan2(p[:, 1], p[:, 0]) / (2 * math.pi) + 0.5, p[:, 2] / 24.0 + 0.5], 1)
+
+
+def planar_uv(p, hx, hz):
+    return np.stack([0.5 + p[:, 0] / (2 * hx), 0.5 + p[:, 2] / (2 * hz)], 1)
+
+
+# ---------------------------------------------------------------- GLB writer
+
+MATERIALS = {
+    "Metal_Polished": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.94, 0.92, 1],
+                                                "metallicFactor": 1.0, "roughnessFactor": 0.1}},
+    "Metal_Brushed": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.94, 0.92, 1],
+                                               "metallicFactor": 1.0, "roughnessFactor": 0.38}},
+    "Inlay_Onyx": {"pbrMetallicRoughness": {"baseColorFactor": [0.012, 0.012, 0.014, 1],
+                                            "metallicFactor": 0.0, "roughnessFactor": 0.08}},
+    "Stone_Diamond": {"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1],
+                                               "metallicFactor": 0.0, "roughnessFactor": 0.0},
+                      "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1.0},
+                                     "KHR_materials_ior": {"ior": 2.42}}},
+    "Engraving_Placeholder": {"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0],
+                                                       "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                              "alphaMode": "BLEND"},
+}
+
+
+class GLB:
+    def __init__(self):
+        self.bin = bytearray()
+        self.doc = {"asset": {"version": "2.0", "generator": "tools/generate_rings.py"},
+                    "buffers": [], "bufferViews": [], "accessors": [], "meshes": [],
+                    "materials": [], "nodes": [], "scenes": [], "scene": 0}
+        self.mat_ids = {}
+
+    def _view(self, data, target):
+        while len(self.bin) % 4:
+            self.bin += b"\0"
+        self.doc["bufferViews"].append({"buffer": 0, "byteOffset": len(self.bin),
+                                        "byteLength": len(data), "target": target})
+        self.bin += data
+        return len(self.doc["bufferViews"]) - 1
+
+    def _accessor(self, arr, kind, target, minmax=False):
+        arr = np.ascontiguousarray(arr)
+        acc = {"bufferView": self._view(arr.tobytes(), target),
+               "componentType": 5125 if arr.dtype == np.uint32 else 5126,
+               "count": int(arr.shape[0]), "type": kind}
+        if minmax:
+            acc["min"] = [float(v) for v in arr.min(axis=0)]
+            acc["max"] = [float(v) for v in arr.max(axis=0)]
+        self.doc["accessors"].append(acc)
+        return len(self.doc["accessors"]) - 1
+
+    def material(self, name):
+        if name not in self.mat_ids:
+            self.doc["materials"].append({"name": name, **MATERIALS[name]})
+            self.mat_ids[name] = len(self.doc["materials"]) - 1
+        return self.mat_ids[name]
+
+    def mesh_node(self, name, pos, nrm, faces, uv, material):
+        attrs = {"POSITION": self._accessor((pos * MM).astype(np.float32), "VEC3", 34962, True),
+                 "NORMAL": self._accessor(nrm.astype(np.float32), "VEC3", 34962)}
+        if uv is not None:
+            attrs["TEXCOORD_0"] = self._accessor(uv.astype(np.float32), "VEC2", 34962)
+        prim = {"attributes": attrs,
+                "indices": self._accessor(faces.astype(np.uint32).ravel(), "SCALAR", 34963),
+                "material": self.material(material)}
+        self.doc["meshes"].append({"name": name, "primitives": [prim]})
+        self.doc["nodes"].append({"name": name, "mesh": len(self.doc["meshes"]) - 1})
+        return len(self.doc["nodes"]) - 1
+
+    def write(self, path, children, extras):
+        self.doc["nodes"].append({"name": "Ring", "children": children, "extras": extras})
+        self.doc["scenes"].append({"name": "Scene", "nodes": [len(self.doc["nodes"]) - 1]})
+        if "Stone_Diamond" in self.mat_ids:
+            self.doc["extensionsUsed"] = ["KHR_materials_transmission", "KHR_materials_ior"]
+        while len(self.bin) % 4:
+            self.bin += b"\0"
+        self.doc["buffers"].append({"byteLength": len(self.bin)})
+        js = json.dumps(self.doc, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        total = 12 + 8 + len(js) + 8 + len(self.bin)
+        with open(path, "wb") as fh:
+            fh.write(struct.pack("<III", 0x46546C67, 2, total))
+            fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+            fh.write(struct.pack("<II", len(self.bin), 0x004E4942) + self.bin)
+
+
+# ---------------------------------------------------------------- build
+
+def bounds(spec):
+    rb = R_IN + T_BAND
+    if spec.get("pyramid"):
+        hx, hz = DOME_R[0], DOME_R[2]
+    else:
+        hx, hz = face_half(spec)
+        hx = max(hx, spec["W"])
+    top = top_of(spec)
+    x = max(rb, hx) + 0.8
+    z = max(hz, spec.get("band_w", BAND_W) / 2) + 0.8
+    return (-x, -rb - 0.8, -z), (x, top + 0.8, z)
+
+
+def build(model):
+    spec = RINGS[model]
+    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
+    p, n, f = surface_mesh(fn, *bounds(spec), spec.get("grid", GRID), spec.get("tris", TARGET_TRIS))
+
+    on_face = np.abs(face_dist(spec, p)) < 0.03
+    face_mask = on_face[f].all(axis=1)
+    finish = spec.get("finish", {"face": "polished", "shank": "polished"})
+    mat = {"polished": "Metal_Polished", "brushed": "Metal_Brushed"}
+    hx, hz = face_half(spec)
+
+    glb = GLB()
+    children = []
+    sp, sn, sf = submesh(p, n, f, ~face_mask)
+    children.append(glb.mesh_node("Shank", sp, sn, sf, cylindrical_uv(sp), mat[finish["shank"]]))
+    fp, fnrm, ff = submesh(p, n, f, face_mask)
+    children.append(glb.mesh_node("Face", fp, fnrm, ff, planar_uv(fp, hx, hz), mat[finish["face"]]))
+
+    if "inlay" in spec:
+        xc, hw = spec["inlay"]
+        H = spec["H"]
+        ip, inn, iff = surface_mesh(lambda x, y, z: inlay_sdf(spec, x, y, z),
+                                    (xc - hw - 0.3, H - INLAY_DEPTH - 0.4, -hz - 0.3),
+                                    (xc + hw + 0.3, H + 0.3, hz + 0.3), 0.06, 8000)
+        children.append(glb.mesh_node("Inlay", ip, inn, iff, planar_uv(ip, hx, hz), "Inlay_Onyx"))
+
+    stones = stones_mesh(spec)
+    if stones:
+        children.append(glb.mesh_node("Stones", *stones, "Stone_Diamond"))
+
+    area = face_engraving_area(model, spec)
+    if area:
+        children.append(glb.mesh_node("EngravingArea_Face", *area, "Engraving_Placeholder"))
+    children.append(glb.mesh_node("EngravingArea_Inner", *inner_engraving_area(spec),
+                                  "Engraving_Placeholder"))
+
+    extras = {
+        "modelId": model,
+        "placeholder": True,
+        "units": "metres",
+        "ringSize": "US 8",
+        "capabilities": {
+            "engravingZones": (["face"] if area else []) + ["inner"],
+            "hasInlay": "inlay" in spec,
+            "hasStones": stones is not None,
+            "defaultFinish": finish,
+        },
+        "uv": "EngravingArea_Face: u along +X, v along +Z. "
+              "EngravingArea_Inner: u around the band, v along +Z.",
+    }
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out = OUT_DIR / f"{model}.glb"
+    glb.write(out, children, extras)
+    tris = sum(glb.doc["accessors"][m["primitives"][0]["indices"]]["count"] // 3
+               for m in glb.doc["meshes"])
+    print(f"{model}: {out.stat().st_size / 1e6:.2f} MB, {tris} triangles, "
+          f"nodes: {', '.join(glb.doc['nodes'][c]['name'] for c in children)}")
+
+
+if __name__ == "__main__":
+    for m in (sys.argv[1:] or RINGS):
+        build(m)

@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #121212;
+  --color-muted: #6b675f;
+  --color-line: #d6d1c7;
+  --color-paper: #ece8e0;
+  /* BRAUNING brand colours, sampled from the logo and the coating sheet. */
+  --color-accent: #dfaa3e;
+  --color-brand: #542f12;
+  --color-bronze: #876331;
+  --color-ok: #4cc764;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 26px;
+}
+
+html {
+  min-height: 100%;
+  background: #ede6d8;
+}
+body {
+  min-height: 100vh;
+}
+
+body {
+  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 700px at 30% 40%, #f6f3ee 0%, transparent 60%),
+    linear-gradient(180deg, #e9e6df 0%, #ede6d8 100%);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dotted track used by the rotation scrubbers and the size slider. */
+.dots-x {
+  background-image: radial-gradient(circle, #1a1a1a 1.4px, transparent 1.6px);
+  background-size: 42px 100%;
+  background-position: 21px center;
+  background-repeat: repeat-x;
+}
+.dots-y {
+  background-image: radial-gradient(circle, #1a1a1a 1.4px, transparent 1.6px);
+  background-size: 100% 42px;
+  background-position: center 21px;
+  background-repeat: repeat-y;
+}
+.hatch {
+  background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 6px);
+}
+.rings-pattern {
+  background-image: radial-gradient(circle, transparent 7px, #cfcac0 7.5px, #cfcac0 8.5px, transparent 9px);
+  background-size: 20px 20px;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
