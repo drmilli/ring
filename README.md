@@ -65,7 +65,10 @@ to engrave the light parts.
 Set `SHOPIFY_ADMIN_TOKEN` (an Admin API token with the `write_files` scope, from a
 custom app in the Shopify admin) so the images are stored in the store's Files.
 Without it, they are saved in `.data/engraving-images` on the web server, which is
-fine for development but is lost when serverless hosting redeploys.
+fine for development but is lost when serverless hosting redeploys. On Vercel,
+where that folder is read-only, demo uploads go to the server's temporary folder
+instead: enough to try the feature, but those files can vanish at any moment, so
+set the token before taking real orders.
 
 Handles, option values and the list of coatings live in
 [src/data/catalog.ts](src/data/catalog.ts).
