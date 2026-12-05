@@ -8,7 +8,7 @@ import {
   INLAYS, STONES, coatingById, finishById, type EngravingZone, type FinishId,
 } from "@/data/catalog";
 import { useConfigurator } from "@/lib/configurator/store";
-import { drawEngraving, engravingAreaSize, fontFamily } from "./engravingTexture";
+import { drawEngraving, drawEngravingImage, engravingAreaSize, fontFamily, loadEngravingImage } from "./engravingTexture";
 
 export const RING_SCALE = 40; // GLB units are metres; 40x makes the ring ~1 unit tall
 
@@ -41,15 +41,17 @@ function useMaterials() {
       // Faceted stones as bright mirrors. Real refraction (transmission) costs a
       // full extra render pass every frame, too much for weaker graphics chips.
       stone: new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.02, envMapIntensity: 2.2 }),
-      engraving: { face: engraving(), inner: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
+      engraving: { face: engraving(), band: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
     };
   }, []);
 }
 
-/** Keeps an engraving area's canvas texture in sync with its text and font. */
+type FaceImage = { url: string; invert: boolean } | null | undefined;
+
+/** Keeps an engraving area's canvas texture in sync with its text and font, or its image. */
 function useEngravingTexture(
   mesh: THREE.Mesh | undefined, mat: THREE.MeshStandardMaterial,
-  text: string, fontId: string, ink: string, invalidate: () => void,
+  text: string, fontId: string, ink: string, invalidate: () => void, image?: FaceImage,
 ) {
   const [canvas] = useState(() => (typeof document === "undefined" ? null : document.createElement("canvas")));
   const texture = useMemo(() => {
@@ -66,24 +68,32 @@ function useEngravingTexture(
     if (!canvas || !texture || !size) return;
     let cancelled = false;
     const family = fontFamily(fontId);
-    const draw = () => {
+    const imageUrl = image?.url;
+    const invert = Boolean(image?.invert);
+    const draw = (img?: HTMLImageElement) => {
       if (cancelled) return;
       const [w, h] = [canvas.width, canvas.height];
-      drawEngraving(canvas, size, text, family, ink);
+      if (img) drawEngravingImage(canvas, size, img, ink, invert);
+      else drawEngraving(canvas, size, imageUrl ? "" : text, family, ink);
       // A different model has a different area size; the GPU texture must be
       // reallocated rather than updated in place.
       if (canvas.width !== w || canvas.height !== h) texture.dispose();
       texture.needsUpdate = true;
       mat.map = texture;
-      mat.visible = text.trim().length > 0;
+      mat.visible = Boolean(img) || (!imageUrl && text.trim().length > 0);
       mat.needsUpdate = true;
       invalidate(); // the viewer only draws on demand
     };
-    draw();
-    // Redraw once the web font has loaded, in case the first draw used a fallback.
-    document.fonts.load(`48px ${family}`, text || "A").then(draw).catch(() => {});
+    if (imageUrl) {
+      draw(); // clear any previous text while the image loads
+      loadEngravingImage(imageUrl).then(img => draw(img)).catch(() => {});
+    } else {
+      draw();
+      // Redraw once the web font has loaded, in case the first draw used a fallback.
+      document.fonts.load(`48px ${family}`, text || "A").then(() => draw()).catch(() => {});
+    }
     return () => { cancelled = true; };
-  }, [canvas, texture, size, text, fontId, ink, mat, invalidate]);
+  }, [canvas, texture, size, text, fontId, ink, mat, invalidate, image?.url, image?.invert]);
 }
 
 export function RingModel() {
@@ -104,7 +114,7 @@ export function RingModel() {
         case "Inlay": o.material = mats.inlay; break;
         case "Stones": o.material = mats.stone; break;
         case "EngravingArea_Face": o.material = mats.engraving.face; areas.face = o; break;
-        case "EngravingArea_Inner": o.material = mats.engraving.inner; areas.inner = o; break;
+        case "EngravingArea_Band": o.material = mats.engraving.band; areas.band = o; break;
       }
     });
     return { root, areas };
@@ -127,8 +137,8 @@ export function RingModel() {
 
   // Engraving cuts through the plating: dark ink on light metals, light on black.
   const ink = dark ? "rgba(205,205,205,0.92)" : "rgba(52,44,32,0.88)";
-  useEngravingTexture(areas.face, mats.engraving.face, config.engraving.face.text, config.engraving.face.font, ink, invalidate);
-  useEngravingTexture(areas.inner, mats.engraving.inner, config.engraving.inner.text, config.engraving.inner.font, ink, invalidate);
+  useEngravingTexture(areas.face, mats.engraving.face, config.engraving.face.text, config.engraving.face.font, ink, invalidate, config.engraving.face.image);
+  useEngravingTexture(areas.band, mats.engraving.band, config.engraving.band.text, config.engraving.band.font, ink, invalidate);
 
   return <primitive object={root} scale={RING_SCALE} />;
 }

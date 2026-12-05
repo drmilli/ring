@@ -43,7 +43,7 @@ function OrbitScrubbers() {
           value={orbit.azimuth} onChange={azimuth => commandOrbit({ azimuth })} />
       </div>
       <div className="absolute right-2 top-1/2 z-10 -translate-y-1/2 max-lg:hidden">
-        <Scrubber orientation="vertical" label="Tilt ring" min={5} max={95}
+        <Scrubber orientation="vertical" label="Tilt ring" min={5} max={150}
           value={orbit.polar} onChange={polar => commandOrbit({ polar })} />
       </div>
     </>

@@ -32,7 +32,7 @@ const fontLabel = (id: string) => ENGRAVING_FONTS.find(f => f.id === id)?.label 
  * configuration. "_configuration" (hidden from customers by most themes) holds
  * the encoded design for re-opening it in the configurator.
  */
-function attributesFor(c: RingConfiguration) {
+function attributesFor(c: RingConfiguration, origin: string) {
   const attrs: { key: string; value: string }[] = [
     { key: "Model", value: MODELS[c.modelId].name },
     { key: "Coating", value: coatingById(c.coatingId).label },
@@ -42,13 +42,19 @@ function attributesFor(c: RingConfiguration) {
   ];
   if (c.inlayId) attrs.push({ key: "Inlay", value: INLAYS.find(i => i.id === c.inlayId)!.label });
   if (c.stoneId) attrs.push({ key: "Stones", value: STONES.find(s => s.id === c.stoneId)!.label });
+  if (c.engraving.face.image) {
+    // Locally stored images (demo mode) have a site-relative URL; the workshop needs a full one.
+    const url = new URL(c.engraving.face.image.url, origin).toString();
+    attrs.push({ key: "Engraving image (face)", value: url });
+    if (c.engraving.face.image.invert) attrs.push({ key: "Engraving image inverted", value: "Yes, engrave the light parts" });
+  }
   if (c.engraving.face.text.trim()) {
     attrs.push({ key: "Engraving (face)", value: c.engraving.face.text.trim() });
     attrs.push({ key: "Engraving font (face)", value: fontLabel(c.engraving.face.font) });
   }
-  if (c.engraving.inner.text.trim()) {
-    attrs.push({ key: "Engraving (inside)", value: c.engraving.inner.text.trim() });
-    attrs.push({ key: "Engraving font (inside)", value: fontLabel(c.engraving.inner.font) });
+  if (c.engraving.band.text.trim()) {
+    attrs.push({ key: "Engraving (outside band)", value: c.engraving.band.text.trim() });
+    attrs.push({ key: "Engraving font (outside band)", value: fontLabel(c.engraving.band.font) });
   }
   attrs.push({ key: "_configuration", value: encodeConfiguration(c) });
   return attrs;
@@ -57,12 +63,12 @@ function attributesFor(c: RingConfiguration) {
 export class CartError extends Error {}
 
 /** Adds a configured ring (and its engraving service line) to the cart. */
-export async function addConfiguredRing(c: RingConfiguration, cartId?: string): Promise<CartSummary> {
+export async function addConfiguredRing(c: RingConfiguration, origin: string, cartId?: string): Promise<CartSummary> {
   const { byModel, engraving } = await fetchRingProducts();
   const variant = findVariant(byModel[c.modelId], c.coatingId, c.size);
   if (!variant?.availableForSale) throw new CartError("This combination is not available.");
 
-  const lines = [{ merchandiseId: variant.id, quantity: 1, attributes: attributesFor(c) }];
+  const lines = [{ merchandiseId: variant.id, quantity: 1, attributes: attributesFor(c, origin) }];
   const zones = engravedZones(c);
   const engravingVariant = engraving?.variants.nodes[0];
   if (zones.length && engravingVariant) {

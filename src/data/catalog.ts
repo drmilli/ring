@@ -9,7 +9,7 @@ export const MODEL_IDS = [
 export type ModelId = (typeof MODEL_IDS)[number];
 
 export type FinishId = "polished" | "satin" | "matte" | "brushed";
-export type EngravingZone = "face" | "inner";
+export type EngravingZone = "face" | "band";
 
 export interface RingModel {
   id: ModelId;
@@ -33,7 +33,7 @@ const model = (
   shape,
   hasInlay: false,
   hasStones: false,
-  engravingZones: ["face", "inner"],
+  engravingZones: ["face", "band"],
   defaultFinish: { face: "polished", shank: "polished" },
   shopifyHandle: `signet-${id.toLowerCase()}`,
   demoPrice,
@@ -46,14 +46,14 @@ export const MODELS: Record<ModelId, RingModel> = {
     defaultFinish: { face: "polished", shank: "brushed" },
   }),
   "UN-0086": model("UN-0086", "Square face, corner stone", 219, { hasStones: true }),
-  "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["inner"] }),
+  "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["band"] }),
   "UN-0088": model("UN-0088", "Round face", 179),
   "UN-0089": model("UN-0089", "Oval face, centre inlay", 229, {
-    hasInlay: true, engravingZones: ["inner"],
+    hasInlay: true, engravingZones: ["band"],
   }),
   "UN-0090": model("UN-0090", "Cushion face, side inlay", 239, { hasInlay: true }),
   "UN-0091": model("UN-0091", "Inlay with channel stones", 279, {
-    hasInlay: true, hasStones: true, engravingZones: ["inner"],
+    hasInlay: true, hasStones: true, engravingZones: ["band"],
   }),
   "UN-0092": model("UN-0092", "Cushion face, stone line", 229, { hasStones: true }),
 };
@@ -128,7 +128,7 @@ export const ENGRAVING_FONTS = [
 ] as const;
 export type EngravingFontId = (typeof ENGRAVING_FONTS)[number]["id"];
 
-export const ENGRAVING_LIMITS: Record<EngravingZone, number> = { face: 6, inner: 24 };
+export const ENGRAVING_LIMITS: Record<EngravingZone, number> = { face: 6, band: 20 };
 export const DEMO_ENGRAVING_PRICE = 25;
 /** Shopify product handle for the engraving service, added as its own cart line. */
 export const ENGRAVING_HANDLE = "engraving";

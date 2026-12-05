@@ -12,7 +12,7 @@ docs.md section 5.2:
       Inlay                 optional
       Stones                optional
       EngravingArea_Face    optional, transparent UV-mapped quad just above the face
-      EngravingArea_Inner   transparent UV-mapped strip just inside the band
+      EngravingArea_Band    transparent UV-mapped strip just outside the band
 
 Shapes are approximations taken from the turntable reference videos. The real
 dimensions are still an open question (docs.md section 16), so the numbers in RINGS
@@ -48,6 +48,7 @@ GRID = 0.11         # marching-cubes cell size (mm)
 TARGET_TRIS = 120000  # metal triangle budget per ring after decimation
 CREASE_DEG = None    # use mesh normals where they differ more than this from the SDF normal (None: never)
 INLAY_DEPTH = 0.7
+BAND_AREA_DEG = 55  # the band engraving strip spans this far either side of the bottom
 INLAY_MARGIN = 0.8  # metal rim between inlay ends and the face edge
 
 # Face shapes: ("rbox", half_x, half_z, corner_radius) or ("ellipse", half_x, half_z).
@@ -401,24 +402,41 @@ def face_engraving_area(model, spec):
     return p, np.tile([0.0, 1.0, 0.0], (4, 1)), f, uv
 
 
-def inner_engraving_area(spec):
-    wb = spec.get("band_w", BAND_W)
-    hz = wb / 2 - 0.9
-    r = R_IN - 0.02
-    th = np.linspace(-math.pi / 2 - math.radians(135), -math.pi / 2 + math.radians(135), 97)
-    zs = np.array([-hz, hz])
+def band_engraving_area(spec):
+    """A strip on the outside of the band, centred on the bottom of the ring and
+    following the band's real outer surface (its crown and taper), lifted just
+    off it. u runs along +X (left to right seen from below the front of the ring),
+    v runs from the front edge (+Z) to the back, so the text reads normally from
+    below the front."""
+    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
+    hz = spec.get("band_w", BAND_W) / 2 - RB - 0.3
+    span = math.radians(BAND_AREA_DEG)
+    th = np.linspace(-math.pi / 2 - span, -math.pi / 2 + span, 97)
+    zs = np.linspace(-hz, hz, 9)
     T, Zg = np.meshgrid(th, zs, indexing="ij")
-    p = np.stack([r * np.cos(T), r * np.sin(T), Zg], -1).reshape(-1, 3)
-    nrm = np.stack([-np.cos(T), -np.sin(T), np.zeros_like(T)], -1).reshape(-1, 3)
-    uv = np.stack([(T - th[0]) / (th[-1] - th[0]), (Zg + hz) / (2 * hz)], -1).reshape(-1, 2)
+    T, Zg = T.ravel(), Zg.ravel()
+    d = np.stack([np.cos(T), np.sin(T), np.zeros_like(T)], 1)
+    # Find the outer surface along each ray out from the finger axis.
+    lo = np.full(len(T), R_IN + 1.0)   # inside the metal
+    hi = np.full(len(T), R_IN + 15.0)  # outside it
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        q = d * mid[:, None]
+        inside = fn(q[:, 0], q[:, 1], Zg) < 0
+        lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
+    p = d * lo[:, None]
+    p[:, 2] = Zg
+    nrm = gradient(fn, p)
+    p = p + nrm * 0.03
+    uv = np.stack([(T - th[0]) / (th[-1] - th[0]), (hz - Zg) / (2 * hz)], 1)
+    rows = len(zs)
     f = []
     for i in range(len(th) - 1):
-        a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2
-        f += [(a, b, c), (a, c, d)]
+        for j in range(rows - 1):
+            a, b, c, e = i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j
+            f += [(a, b, c), (a, c, e)]
     f = np.array(f)
-    cent = p[f].mean(axis=1)
-    want = -np.stack([cent[:, 0], cent[:, 1], np.zeros(len(f))], 1)
-    return p, nrm, orient_to(p, f, want), uv
+    return p, nrm, orient_to(p, f, nrm[f].mean(axis=1)), uv
 
 
 def cylindrical_uv(p):
@@ -558,7 +576,7 @@ def build(model):
     area = face_engraving_area(model, spec)
     if area:
         children.append(glb.mesh_node("EngravingArea_Face", *area, "Engraving_Placeholder"))
-    children.append(glb.mesh_node("EngravingArea_Inner", *inner_engraving_area(spec),
+    children.append(glb.mesh_node("EngravingArea_Band", *band_engraving_area(spec),
                                   "Engraving_Placeholder"))
 
     extras = {
@@ -567,13 +585,13 @@ def build(model):
         "units": "metres",
         "ringSize": "US 8",
         "capabilities": {
-            "engravingZones": (["face"] if area else []) + ["inner"],
+            "engravingZones": (["face"] if area else []) + ["band"],
             "hasInlay": "inlay" in spec,
             "hasStones": stones is not None,
             "defaultFinish": finish,
         },
         "uv": "EngravingArea_Face: u along +X, v along +Z. "
-              "EngravingArea_Inner: u around the band, v along +Z.",
+              "EngravingArea_Band: on the outside of the band, u along +X, v from +Z to -Z.",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"{model}.glb"

@@ -137,3 +137,6 @@ dist
 
 # Reference turntable videos and the colour/brand sheet (large, not part of the site)
 /Ring Models Video/
+
+# Face engraving images uploaded in demo mode
+/.data/

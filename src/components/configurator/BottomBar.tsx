@@ -62,8 +62,9 @@ function summaryRows(c: RingConfiguration) {
   if (c.inlayId) rows.push(["Inlay", INLAYS.find(i => i.id === c.inlayId)!.label]);
   if (c.stoneId) rows.push(["Stones", STONES.find(s => s.id === c.stoneId)!.label]);
   rows.push(["Size", `US ${c.size} (${innerDiameterMm(c.size).toFixed(1)} mm)`]);
+  if (c.engraving.face.image) rows.push(["Engraving, face", `Your image${c.engraving.face.image.invert ? " (inverted)" : ""}`]);
   if (c.engraving.face.text.trim()) rows.push(["Engraving, face", `“${c.engraving.face.text}” · ${font(c.engraving.face.font)}`]);
-  if (c.engraving.inner.text.trim()) rows.push(["Engraving, inside", `“${c.engraving.inner.text}” · ${font(c.engraving.inner.font)}`]);
+  if (c.engraving.band.text.trim()) rows.push(["Engraving, outside band", `“${c.engraving.band.text}” · ${font(c.engraving.band.font)}`]);
   return rows;
 }
 

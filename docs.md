@@ -37,7 +37,7 @@ The system will support:
 4. Material and finish selection, including different finishes on different parts of the ring.
 5. Inlay colour selection on models with an inlay.
 6. Stone selection on models with set stones.
-7. Custom engraving on the signet face and/or inside the band.
+7. Custom engraving on the signet face and/or on the outside of the band.
 8. Real-time 3D preview.
 9. Ring rotation and zoom.
 10. Ring size selection.
@@ -51,14 +51,14 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 
 | Model ID | Face shape | Default finish | Inlay | Stones | Engraving zones |
 |---|---|---|---|---|---|
-| UN-0085 | Square, flat | Polished face, brushed sides | — | — | Face, inner |
-| UN-0086 | Square, flat | Polished | — | 1 small stone in a face corner | Face, inner |
-| UN-0087 | Dome with raised pyramid / diamond facet | Polished | — | — | Inner only (no flat face) |
-| UN-0088 | Round / oval, flat | Polished | — | — | Face, inner |
-| UN-0089 | Oval, flat | Polished | Black stripe, centred | — | Inner (face partly, beside the inlay, to be confirmed) |
-| UN-0090 | Wide square / cushion, flat | Polished | Black stripe, offset to one side | — | Face (beside the inlay), inner |
-| UN-0091 | Square, flat | Polished | Black stripe, centred | Channel-set stones along both face edges | Inner |
-| UN-0092 | Cushion square, flat | Polished | — | Possible thin stone line on one edge (to be confirmed) | Face, inner |
+| UN-0085 | Square, flat | Polished face, brushed sides | — | — | Face, band |
+| UN-0086 | Square, flat | Polished | — | 1 small stone in a face corner | Face, band |
+| UN-0087 | Dome with raised pyramid / diamond facet | Polished | — | — | Band only (no flat face) |
+| UN-0088 | Round / oval, flat | Polished | — | — | Face, band |
+| UN-0089 | Oval, flat | Polished | Black stripe, centred | — | Band (face partly, beside the inlay, to be confirmed) |
+| UN-0090 | Wide square / cushion, flat | Polished | Black stripe, offset to one side | — | Face (beside the inlay), band |
+| UN-0091 | Square, flat | Polished | Black stripe, centred | Channel-set stones along both face edges | Band |
+| UN-0092 | Cushion square, flat | Polished | — | Possible thin stone line on one edge (to be confirmed) | Face, band |
 
 Notes:
 
@@ -106,7 +106,7 @@ Responsible for:
 - Rendering the ring in a Three.js environment.
 - Updating material properties per part (shank, face, inlay, stones).
 - Applying selected colours.
-- Positioning custom engraving on the face or inner surface.
+- Positioning custom engraving on the face or on the outside of the band.
 - Handling rotation, zoom and lighting.
 - Rendering realistic reflections and shadows.
 
@@ -142,7 +142,7 @@ The interface should contain:
 - Rotate functionality.
 - Zoom controls.
 - Reset camera.
-- Camera presets: Face, Side, Inside (to show engraving zones).
+- Camera presets: Face, Side, Band (from below, to show the engraving zones).
 - Fullscreen preview.
 - Live configuration updates.
 
@@ -221,7 +221,7 @@ Example:
 
 Requirements:
 
-1. Engraving zone selection: **face** or **inner**, limited to the zones the model supports (Section 1.3).
+1. Engraving zone selection: **face** or **band** (outside of the band), limited to the zones the model supports (Section 1.3).
 2. Text input with a character limit set per model and zone.
 3. Font selection.
 4. Font size selection where supported.
@@ -232,17 +232,17 @@ Requirements:
 
 **Engraving zones:**
 
-- **Face engraving:** The signet face is flat on most models, so face engraving is the primary option. Text is laid out on a plane and does not need to bend. Initials and short monograms suit this zone.
-- **Inner engraving:** Text runs around the inside of the band and must follow its curved surface. Suits longer text such as dates and names.
+- **Face engraving:** The signet face is flat on most models, so face engraving is the primary option. Text is laid out on a plane and does not need to bend. Initials and short monograms suit this zone. Instead of text, the customer can upload an image (logo, crest, monogram; PNG, JPG or WebP) for the face only. The preview engraves its dark parts, or its visible shapes when it has transparency, with an option to invert. The image is stored in Shopify Files and its URL is added to the order line (see README, "Face images"); the workshop checks every image before engraving.
+- **Band engraving:** Text runs around the outside of the band, centred on the bottom of the ring, and must follow its curved, domed surface. Suits longer text such as dates and names (up to 20 characters).
 
-UN-0087 has no flat face and supports inner engraving only. On inlay models, face engraving is limited to the metal area beside the inlay, or disabled, as listed in Section 1.3.
+UN-0087 has no flat face and supports band engraving only. On inlay models, face engraving is limited to the metal area beside the inlay, or disabled, as listed in Section 1.3.
 
 **Technical implementation:**
 
 The engraving system should support two rendering approaches:
 
-- Texture-based engraving: The text is drawn to a canvas texture mapped onto the UV-mapped `EngravingArea` mesh, with a normal / bump map to show depth. Suitable for the visual configurator on both the face and the inner surface. Projected decals (e.g. Drei `<Decal>`) are acceptable on the flat face but distort on the tight curve of the inner band.
-- Geometry-based engraving: Generates actual 3D text geometry and subtracts or applies it to the ring surface. On the inner surface the text geometry must be bent around the band's radius.
+- Texture-based engraving: The text is drawn to a canvas texture mapped onto the UV-mapped `EngravingArea` mesh, with a normal / bump map to show depth. Suitable for the visual configurator on both the face and the band. Projected decals (e.g. Drei `<Decal>`) are acceptable on the flat face but distort on the curved, domed band.
+- Geometry-based engraving: Generates actual 3D text geometry and subtracts or applies it to the ring surface. On the band the text geometry must be bent around the band's outer curve.
 
 The first approach is suitable for a visual configurator. The second is preferable when the geometry needs to represent a physically manufactured engraving.
 
@@ -273,7 +273,7 @@ The 3D asset should contain:
 - Ring geometry.
 - Separate meshes and material assignments per zone (Section 5.2).
 - Correct surface normals.
-- UV mapping on the face and inner surface (required for engraving and brushed finishes).
+- UV mapping on the face and the band engraving area (required for engraving and brushed finishes).
 - Defined engraving areas.
 - Appropriate scale (real-world millimetres) and pivot point at the ring's centre.
 
@@ -291,7 +291,7 @@ Object hierarchy:
   - Inlay (optional: UN-0089, UN-0090, UN-0091)
   - Stones (optional: UN-0086, UN-0091, UN-0092 if confirmed)
   - EngravingArea_Face (optional: models with face engraving)
-  - EngravingArea_Inner (inside of the band)
+  - EngravingArea_Band (outside of the band, centred on the bottom)
 
 This separation allows the application to update the finish, colour, inlay and stones of each part independently.
 
@@ -301,7 +301,7 @@ React Three Fiber should be used to integrate Three.js into React components.
 
 The rendering environment should include:
 
-- Perspective camera, with presets for the face, side and inside views.
+- Perspective camera, with presets for the face, side and band views.
 - OrbitControls.
 - Environment lighting (an HDRI suited to polished metal).
 - Directional lighting.
@@ -395,7 +395,7 @@ interface RingConfiguration {
   size: string;
   engraving: {
     enabled: boolean;
-    zone: "face" | "inner";
+    zone: "face" | "band";
     text: string;
     font: string;
     position: string;
@@ -405,11 +405,11 @@ interface RingConfiguration {
 
 interface RingModelCapabilities {
   id: RingModelId;
-  engravingZones: Array<"face" | "inner">;
+  engravingZones: Array<"face" | "band">;
   hasInlay: boolean;
   hasStones: boolean;
   defaultFinish: { face: Finish; shank: Finish };
-  maxEngravingLength: { face?: number; inner: number };
+  maxEngravingLength: { face?: number; band: number };
 }
 ```
 
@@ -440,7 +440,7 @@ const defaultConfiguration: RingConfiguration = {
 
 The state manager should expose actions for updating individual configuration properties.
 
-Switching model must apply that model's default finishes and reset any option the new model does not support (for example, clear `inlay` and move engraving from `face` to `inner` when switching to UN-0087).
+Switching model must apply that model's default finishes and reset any option the new model does not support (for example, clear `inlay` and move engraving from `face` to `band` when switching to UN-0087).
 
 Any state update that affects the ring should trigger the corresponding 3D model update.
 
@@ -547,8 +547,8 @@ Customer input must never be treated as executable code or HTML.
 - Stone selection updates only the stones.
 - Engraving text appears correctly in the selected zone.
 - Face engraving does not overlap inlays or stones.
-- Inner engraving follows the curved surface.
-- Camera presets show the face, side and inside.
+- Band engraving follows the curved outer surface.
+- Camera presets show the face, side and band.
 - Ring rotation works.
 - Zoom works.
 - Configuration can be saved.
@@ -584,7 +584,7 @@ Test on:
 | Phase 3 | Three.js / React Three Fiber viewer |
 | Phase 4 | Model selection, colour, material and per-zone finish customisation |
 | Phase 5 | Inlay and stone options |
-| Phase 6 | Engraving and text rendering (face, then inner) |
+| Phase 6 | Engraving and text rendering (face, then band) |
 | Phase 7 | Configuration state management |
 | Phase 8 | Backend API integration |
 | Phase 9 | Configuration saving and restoration |
@@ -603,7 +603,7 @@ The project will be considered functionally complete when:
 4. Customers can select available material finishes per zone.
 5. Customers can select inlays and stones on models that support them.
 6. Customers can add personalised engraving in each zone the model supports.
-7. Engraving is correctly positioned: flat and centred on the face, following the curve on the inner surface.
+7. Engraving is correctly positioned: flat and centred on the face, following the curve on the outside of the band.
 8. Customers can rotate and zoom the 3D ring.
 9. The interface works on desktop and mobile.
 10. Configuration changes are reflected in real time.
@@ -614,7 +614,7 @@ The project will be considered functionally complete when:
 
 The most technically demanding parts of this project are the engraving system and the realism of polished metal.
 
-Changing a material colour is relatively straightforward using Three.js material properties. Face engraving is also manageable, because most signet faces are flat. Inner engraving is harder: placing text correctly on the curved inside of the band requires a UV-mapped engraving area or text geometry bent to the band's radius.
+Changing a material colour is relatively straightforward using Three.js material properties. Face engraving is also manageable, because most signet faces are flat. Band engraving is harder: placing text correctly on the curved, domed outside of the band requires a UV-mapped engraving area or text geometry bent to the band's curve.
 
 The reference rings are mirror-polished, so their appearance in the viewer depends heavily on the environment lighting and reflection setup. Lighting should be tuned against the reference videos early, in Phase 3.
 

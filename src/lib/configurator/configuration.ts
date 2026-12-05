@@ -13,6 +13,15 @@ const engravingLine = (zone: EngravingZone) =>
     font: z.enum(ENGRAVING_FONTS.map(f => f.id) as [string, ...string[]]),
   });
 
+// An uploaded face image: stored by /api/engraving-image, either on this site
+// (demo mode) or in Shopify Files. Only those two origins are accepted.
+const ENGRAVING_IMAGE_URL = /^(\/api\/engraving-image\/[0-9a-f-]{36}\.png|https:\/\/cdn\.shopify\.com\/[\w\-./%]+(\?[\w=&.\-]*)?)$/;
+const faceImage = z.object({
+  url: z.string().max(500).regex(ENGRAVING_IMAGE_URL),
+  // Engrave the light parts instead of the dark ones.
+  invert: z.boolean(),
+});
+
 export const configurationSchema = z
   .object({
     modelId: z.enum(MODEL_IDS),
@@ -21,15 +30,20 @@ export const configurationSchema = z
     inlayId: z.enum(INLAYS.map(i => i.id) as [string, ...string[]]).nullable(),
     stoneId: z.enum(STONES.map(s => s.id) as [string, ...string[]]).nullable(),
     size: z.number().refine(s => SIZES.includes(s), "Unsupported ring size"),
-    engraving: z.object({ face: engravingLine("face"), inner: engravingLine("inner") }),
+    engraving: z.object({
+      face: engravingLine("face").extend({ image: faceImage.nullable().default(null) }),
+      band: engravingLine("band"),
+    }),
   })
   .superRefine((c, ctx) => {
     // Options must match what the selected model supports (docs.md section 8.1).
     const m = MODELS[c.modelId];
     if (m.hasInlay !== (c.inlayId !== null)) ctx.addIssue({ code: "custom", message: "Inlay not supported" });
     if (m.hasStones !== (c.stoneId !== null)) ctx.addIssue({ code: "custom", message: "Stones not supported" });
-    if (!m.engravingZones.includes("face") && c.engraving.face.text)
+    if (!m.engravingZones.includes("face") && (c.engraving.face.text || c.engraving.face.image))
       ctx.addIssue({ code: "custom", message: "Face engraving not supported" });
+    if (c.engraving.face.text.trim() && c.engraving.face.image)
+      ctx.addIssue({ code: "custom", message: "The face takes either text or an image" });
   });
 
 export type RingConfiguration = z.infer<typeof configurationSchema>;
@@ -45,11 +59,16 @@ export function defaultsFor(modelId: ModelId, from?: RingConfiguration): RingCon
     size: from?.size ?? 8,
     engraving: {
       face: m.engravingZones.includes("face")
-        ? from?.engraving.face ?? { text: "", font: "serif" }
-        : { text: "", font: from?.engraving.face.font ?? "serif" },
-      inner: from?.engraving.inner ?? { text: "", font: "serif" },
+        ? from?.engraving.face ?? { text: "", font: "serif", image: null }
+        : { text: "", font: from?.engraving.face.font ?? "serif", image: null },
+      band: from?.engraving.band ?? { text: "", font: "serif" },
     },
   };
+}
+
+/** True when a surface carries text or an image. */
+export function isEngraved(line: { text: string; image?: unknown }) {
+  return line.text.trim().length > 0 || Boolean(line.image);
 }
 
 export const DEFAULT_CONFIGURATION = defaultsFor("UN-0088");
@@ -66,7 +85,14 @@ export function decodeConfiguration(code: string): RingConfiguration | null {
   try {
     const bin = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
     const json = new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
-    const parsed = configurationSchema.safeParse(JSON.parse(json));
+    const data = JSON.parse(json);
+    // Designs saved before the second engraving moved from inside the band to
+    // its outside stored it as "inner".
+    if (data?.engraving && "inner" in data.engraving && !("band" in data.engraving)) {
+      const { inner, ...rest } = data.engraving;
+      data.engraving = { ...rest, band: { ...inner, text: String(inner?.text ?? "").slice(0, ENGRAVING_LIMITS.band) } };
+    }
+    const parsed = configurationSchema.safeParse(data);
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

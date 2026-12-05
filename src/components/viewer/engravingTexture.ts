@@ -8,7 +8,7 @@ export function engravingAreaSize(geometry: THREE.BufferGeometry) {
   const pos = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
   // Walk the row of vertices with v = 0 in u order: its length is the area's
-  // width (an arc for the inner band). Height is the distance from v=0 to v=1.
+  // width (an arc around the band). Height is the distance from v=0 to v=1.
   const row: { u: number; p: THREE.Vector3 }[] = [];
   let height = 0;
   for (let i = 0; i < uv.count; i++) {
@@ -63,4 +63,95 @@ export function drawEngraving(
   ctx.fillText(text, x + px * 0.03, y + px * 0.04);
   ctx.fillStyle = ink;
   ctx.fillText(text, x, y);
+}
+
+// ------------------------------------------------------------ face images
+
+/** Images uploaded in this session, keyed by their stored URL, so the preview
+ * appears at once without downloading the image back from the server. */
+const localPreviews = new Map<string, string>();
+const loaded = new Map<string, Promise<HTMLImageElement>>();
+
+export function registerLocalPreview(url: string, objectUrl: string) {
+  localPreviews.set(url, objectUrl);
+}
+
+export function loadEngravingImage(url: string): Promise<HTMLImageElement> {
+  let p = loaded.get(url);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous"; // cdn.shopify.com images must be readable by the canvas
+      img.onload = () => resolve(img);
+      img.onerror = () => { loaded.delete(url); reject(new Error("Could not load the engraving image")); };
+      img.src = localPreviews.get(url) ?? url;
+    });
+    loaded.set(url, p);
+  }
+  return p;
+}
+
+/**
+ * Draws an uploaded image as an engraving: the image is fitted inside the area
+ * and turned into a mask in the engraving ink. Images with transparency engrave
+ * their visible shapes; opaque images engrave their dark parts (a dark logo on a
+ * white background works as expected). `invert` swaps engraved and plain parts.
+ */
+export function drawEngravingImage(
+  canvas: HTMLCanvasElement,
+  size: { width: number; height: number },
+  img: HTMLImageElement,
+  ink: string,
+  invert: boolean,
+) {
+  canvas.width = Math.max(64, Math.round(size.width * PX_PER_MM));
+  canvas.height = Math.max(64, Math.round(size.height * PX_PER_MM));
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const scale = Math.min((canvas.width * 0.86) / img.naturalWidth, (canvas.height * 0.86) / img.naturalHeight);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const mask = document.createElement("canvas");
+  mask.width = w;
+  mask.height = h;
+  const m = mask.getContext("2d", { willReadFrequently: true })!;
+  m.drawImage(img, 0, 0, w, h);
+  const data = m.getImageData(0, 0, w, h);
+  const px = data.data;
+
+  let transparent = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) transparent++;
+  const hasAlpha = transparent > (px.length / 4) * 0.01;
+
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255;
+    const lum = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+    // Dark = engraved; a soft threshold keeps paper-white backgrounds clean.
+    const dark = Math.min(1, Math.max(0, (0.78 - lum) / 0.4));
+    let cover = hasAlpha ? a : dark;
+    if (invert) cover = hasAlpha ? a * (1 - dark) : 1 - dark;
+    px[i] = px[i + 1] = px[i + 2] = 255;
+    px[i + 3] = Math.round(cover * 255);
+  }
+  m.putImageData(data, 0, 0);
+
+  const x = Math.round((canvas.width - w) / 2);
+  const y = Math.round((canvas.height - h) / 2);
+  const tinted = (color: string) => {
+    const t = document.createElement("canvas");
+    t.width = w;
+    t.height = h;
+    const tc = t.getContext("2d")!;
+    tc.drawImage(mask, 0, 0);
+    tc.globalCompositeOperation = "source-in";
+    tc.fillStyle = color;
+    tc.fillRect(0, 0, w, h);
+    return t;
+  };
+  // Same look as engraved text: a faint highlight under the ink suggests a cut edge.
+  const off = Math.max(1, canvas.height * 0.004);
+  ctx.drawImage(tinted("rgba(255,255,255,0.35)"), x + off, y + off);
+  ctx.drawImage(tinted(ink), x, y);
 }

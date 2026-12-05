@@ -1,7 +1,7 @@
 import {
   COATINGS, DEMO_ENGRAVING_PRICE, MODELS, MODEL_IDS, type ModelId,
 } from "@/data/catalog";
-import type { RingConfiguration } from "./configuration";
+import { isEngraved, type RingConfiguration } from "./configuration";
 
 /** Prices for every model and coating, from Shopify or the demo catalogue. */
 export interface PriceTable {
@@ -23,7 +23,7 @@ export function demoPriceTable(currency: string): PriceTable {
 }
 
 export function engravedZones(c: RingConfiguration) {
-  return (["face", "inner"] as const).filter(z => c.engraving[z].text.trim().length > 0);
+  return (["face", "band"] as const).filter(z => isEngraved(c.engraving[z]));
 }
 
 export function priceOf(c: RingConfiguration, table: PriceTable) {

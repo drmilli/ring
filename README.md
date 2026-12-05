@@ -46,13 +46,26 @@ are greyed out.
 
 **One engraving product**, handle `engraving`, with a single variant priced per
 engraving. It is added as its own cart line, with quantity 1 or 2 (face and/or
-inside).
+outside of the band).
 
 ### What lands on the order
 
 Each ring line carries line-item properties: model, coating, face and band finish,
 inlay, stones, size, engraving text and font per surface, and `_configuration`
 (the encoded design; open `/?c=<value>` to load it in the configurator).
+
+### Face images
+
+Customers can engrave an uploaded image (logo, crest, monogram) on the face instead
+of text. The browser scales it to at most 1200 px and re-encodes it as PNG; the
+server checks it and stores it. The order line then carries "Engraving image
+(face)" with the image URL, and "Engraving image inverted" when the customer chose
+to engrave the light parts.
+
+Set `SHOPIFY_ADMIN_TOKEN` (an Admin API token with the `write_files` scope, from a
+custom app in the Shopify admin) so the images are stored in the store's Files.
+Without it, they are saved in `.data/engraving-images` on the web server, which is
+fine for development but is lost when serverless hosting redeploys.
 
 Handles, option values and the list of coatings live in
 [src/data/catalog.ts](src/data/catalog.ts).
@@ -76,7 +89,7 @@ viewer/                     standalone GLB preview page
 `public/models/*.glb` are code-generated approximations of the rings from the
 reference videos. Replace them with the final Blender models using the same
 file names, node names (`Shank`, `Face`, `Inlay`, `Stones`,
-`EngravingArea_Face`, `EngravingArea_Inner`) and orientation (Y up, finger axis
+`EngravingArea_Face`, `EngravingArea_Band`) and orientation (Y up, finger axis
 along Z, face pointing +Y, metres). See docs.md section 5.
 
 Lighting uses `public/env/studio_small_08.hdr`, a CC0 studio HDRI from

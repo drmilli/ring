@@ -23,7 +23,7 @@ export async function POST(req: Request) {
 
   const jar = await cookies();
   try {
-    const cart = await addConfiguredRing(parsed.data, jar.get(CART_COOKIE)?.value);
+    const cart = await addConfiguredRing(parsed.data, new URL(req.url).origin, jar.get(CART_COOKIE)?.value);
     jar.set(CART_COOKIE, cart.id, {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
       path: "/", maxAge: 60 * 60 * 24 * 14,

@@ -1,15 +1,18 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import {
   COATINGS, COATING_FAMILIES, ENGRAVING_FONTS, ENGRAVING_LIMITS, FINISHES, INLAYS, MODELS, MODEL_IDS,
   SIZES, STONES, coatingById, innerDiameterMm, type EngravingZone, type FinishId,
 } from "@/data/catalog";
 import { site } from "@/config/site";
+import { isEngraved } from "@/lib/configurator/configuration";
 import { formatPrice, type PriceTable } from "@/lib/configurator/pricing";
 import { useConfigurator } from "@/lib/configurator/store";
 import { Card, Chip, Select, Swatch, cx } from "@/components/ui";
 import { ModelCard } from "./controls";
+import { FaceImageUpload } from "./FaceImageUpload";
 
 const fmt = (n: number | undefined, prices: PriceTable) => formatPrice(n, prices.currency, site.locale);
 
@@ -123,20 +126,39 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
   const zones = MODELS[config.modelId].engravingZones;
   const line = config.engraving[zone];
   const limit = ENGRAVING_LIMITS[zone];
+  // The face takes either text or an uploaded image; the band takes text only.
+  const faceImage = config.engraving.face.image;
+  const [faceMode, setFaceMode] = useState<"text" | "image">(faceImage ? "image" : "text");
+  const mode = zone === "face" ? (faceImage ? "image" : faceMode) : "text";
+  const chooseMode = (m: "text" | "image") => {
+    setFaceMode(m);
+    // Switching discards the other kind, so the order is never ambiguous.
+    if (m === "text" && faceImage) setEngraving("face", { image: null });
+    if (m === "image" && config.engraving.face.text) setEngraving("face", { text: "" });
+  };
 
   return (
     <Card title="Engraving" aside={`+ ${fmt(prices.engraving, prices)} each`}>
       <div className="mb-5 grid grid-cols-2 rounded-full bg-neutral-100 p-1">
-        {(["face", "inner"] as EngravingZone[]).map(z => (
+        {(["face", "band"] as EngravingZone[]).map(z => (
           <button key={z} type="button" disabled={!zones.includes(z)} onClick={() => setZone(z)}
             className={cx("rounded-full py-2.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-35",
               z === zone ? "bg-ink text-white" : "text-neutral-600")}>
-            {z === "face" ? "On the face" : "Inside the band"}
-            {config.engraving[z].text.trim() && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-ok align-middle" />}
+            {z === "face" ? "On the face" : "Outside the band"}
+            {isEngraved(config.engraving[z]) && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-ok align-middle" />}
           </button>
         ))}
       </div>
 
+      {zone === "face" && (
+        <div className="mb-4 flex gap-2" role="group" aria-label="Face engraving type">
+          {(["text", "image"] as const).map(m => (
+            <Chip key={m} active={mode === m} onClick={() => chooseMode(m)}>{m === "text" ? "Text" : "Image"}</Chip>
+          ))}
+        </div>
+      )}
+
+      {mode === "image" ? <FaceImageUpload /> : (<>
       <label className="block">
         <span className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-muted">
           <span>Your text</span><span>{line.text.length}/{limit}</span>
@@ -150,7 +172,7 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
         />
       </label>
       {!zones.includes("face") && (
-        <p className="mt-2 text-sm text-muted">This model is engraved inside the band.</p>
+        <p className="mt-2 text-sm text-muted">This model is engraved on the outside of the band.</p>
       )}
 
       <p className="mb-2 mt-5 text-xs uppercase tracking-wider text-muted">Font</p>
@@ -167,6 +189,7 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
           </button>
         ))}
       </div>
+      </>)}
     </Card>
   );
 }
