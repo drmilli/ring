@@ -5,15 +5,21 @@
 // order carries their cdn.shopify.com URL. Without it (demo mode), they are saved
 // under .data/engraving-images and served by /api/engraving-image/[file]. That
 // folder does not survive redeploys on serverless hosting, so production needs
-// the Shopify token.
+// the Shopify token. Where the project folder is read-only (Vercel), demo uploads
+// go to the temporary folder instead: enough to try the feature, but such files
+// can disappear at any time.
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const MAX_IMAGE_SIDE = 2400;
 
-const LOCAL_DIR = path.join(process.cwd(), ".data", "engraving-images");
+const LOCAL_DIRS = [
+  path.join(process.cwd(), ".data", "engraving-images"),
+  path.join(tmpdir(), "engraving-images"),
+];
 const LOCAL_FILE = /^[0-9a-f-]{36}\.png$/;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -44,15 +50,27 @@ export async function saveEngravingImage(bytes: Uint8Array): Promise<string> {
   checkPng(bytes);
   const name = `${randomUUID()}.png`;
   if (adminConfigured()) return uploadToShopifyFiles(bytes, name);
-  await mkdir(LOCAL_DIR, { recursive: true });
-  await writeFile(path.join(LOCAL_DIR, name), bytes);
-  return `/api/engraving-image/${name}`;
+  let lastError: unknown;
+  for (const dir of LOCAL_DIRS) {
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, name), bytes);
+      return `/api/engraving-image/${name}`;
+    } catch (err) {
+      lastError = err; // read-only file system: try the next folder
+    }
+  }
+  throw lastError;
 }
 
 /** Reads a locally stored image (demo mode); null for unknown or malformed names. */
 export async function readLocalEngravingImage(name: string): Promise<Uint8Array | null> {
   if (!LOCAL_FILE.test(name)) return null;
-  return readFile(path.join(LOCAL_DIR, name)).catch(() => null);
+  for (const dir of LOCAL_DIRS) {
+    const bytes = await readFile(path.join(dir, name)).catch(() => null);
+    if (bytes) return bytes;
+  }
+  return null;
 }
 
 async function admin<T>(query: string, variables: Record<string, unknown>): Promise<T> {
