@@ -118,18 +118,20 @@ const ENV_MAP = "/env/studio_small_08.hdr";
 
 function Studio() {
   return (
-    <Environment files={ENV_MAP} environmentIntensity={1.1}>
+    // Soft, even studio light: the shop's product photos show bright metal with
+    // gentle gradients, not mirror glare and deep black reflections.
+    <Environment files={ENV_MAP} environmentIntensity={1.15}>
       {/* A large softbox where the polished face's reflection points from the
           default view, so the face reads bright rather than mirroring a dark wall. */}
       <Lightformer form="rect" intensity={1.1} position={[-2.2, 3.2, -3.6]} target={[0, 0, 0]} scale={[7, 4, 1]} />
-      {/* Black cards, as in jewellery photography: dark reflections give polished
-          metal its contrast. */}
-      <Lightformer form="rect" color="black" intensity={1} position={[4.5, 0.5, 1]} target={[0, 0, 0]} scale={[3, 8, 1]} />
-      <Lightformer form="rect" color="black" intensity={1} position={[-3, -0.5, 3.5]} target={[0, 0, 0]} scale={[3, 4, 1]} />
-      <Lightformer form="rect" color="black" intensity={1} position={[0, -3, -2]} target={[0, 0, 0]} scale={[8, 3, 1]} />
-      {/* Two long softboxes add the crisp highlight lines jewellery photos have. */}
-      <Lightformer form="rect" intensity={6} position={[0, 4, 1]} rotation-x={Math.PI / 2} scale={[6, 0.6, 1]} />
-      <Lightformer form="rect" intensity={3} position={[-4, 1.5, 2]} rotation-y={Math.PI / 2.5} scale={[0.6, 6, 1]} />
+      {/* Soft fill from the front and below, so the undersides and the inside of
+          the band stay light instead of reflecting a dark floor. */}
+      <Lightformer form="rect" intensity={0.7} position={[0, -2.5, 3]} target={[0, 0, 0]} scale={[8, 4, 1]} />
+      {/* One narrow dark card for a little contrast down the side of the ring. */}
+      <Lightformer form="rect" color="black" intensity={1} position={[4.5, 0.5, 1]} target={[0, 0, 0]} scale={[1.6, 5, 1]} />
+      {/* A gentle highlight line along the top, as in the shop photos. */}
+      <Lightformer form="rect" intensity={2} position={[0, 4, 1]} rotation-x={Math.PI / 2} scale={[6, 0.8, 1]} />
+      <Lightformer form="rect" intensity={1} position={[-4, 1.5, 2]} rotation-y={Math.PI / 2.5} scale={[0.8, 6, 1]} />
     </Environment>
   );
 }
@@ -158,7 +160,7 @@ export default function RingViewer({ onContextLost }: { onContextLost?: () => vo
         <Studio />
         <RingModel />
         {/* Baked once per model instead of re-rendered every frame. */}
-        <ContactShadows key={modelId} frames={2} position={[0, -0.47, 0]} opacity={0.35} scale={3} blur={2.6} far={1.2} />
+        <ContactShadows key={modelId} frames={2} position={[0, -0.47, 0]} opacity={0.16} scale={3} blur={3.2} far={1} />
       </Suspense>
       <CameraRig />
     </Canvas>

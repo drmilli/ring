@@ -23,7 +23,7 @@ function applyFinish(mat: THREE.MeshPhysicalMaterial, finish: FinishId, dark: bo
 
 function useMaterials() {
   return useMemo(() => {
-    const metal = () => new THREE.MeshPhysicalMaterial({ metalness: 1, envMapIntensity: 1.2 });
+    const metal = () => new THREE.MeshPhysicalMaterial({ metalness: 1, envMapIntensity: 1.0 });
     const engraving = () =>
       new THREE.MeshStandardMaterial({
         transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.3,

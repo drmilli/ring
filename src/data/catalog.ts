@@ -107,8 +107,10 @@ export const COATINGS: Coating[] = [
 export const coatingById = (id: string) => COATINGS.find(c => c.id === id) ?? COATINGS[1];
 
 export const FINISHES: { id: FinishId; label: string; roughness: number }[] = [
-  { id: "polished", label: "Polished", roughness: 0.06 },
-  { id: "satin", label: "Satin", roughness: 0.22 },
+  // Polished is not a perfect mirror: a little roughness softens the reflections
+  // the way real polished gold and silver look in product photos.
+  { id: "polished", label: "Polished", roughness: 0.15 },
+  { id: "satin", label: "Satin", roughness: 0.28 },
   { id: "matte", label: "Matte", roughness: 0.45 },
   { id: "brushed", label: "Brushed", roughness: 0.3 },
 ];

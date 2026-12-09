@@ -62,7 +62,11 @@ INLAY_MARGIN = 0.8  # metal rim between inlay ends and the face edge
 # shoulders flow into the face with no neck, and seen from the side the ring tapers
 # from the full face length to the band width at the bottom.
 RINGS = {
-    "UN-0085": dict(face=("rbox", 7.8, 7.8, 1.2), H=13.8, W=11.6, n=2.4,
+    # Matched to the shop photo: a crisp box head. The square face spans nearly the
+    # full width of the ring, flat side walls drop almost straight down with sharp
+    # corners between them, and the wide band has flat sides and tight edges.
+    "UN-0085": dict(face=("rbox", 10.6, 9.6, 1.6), H=13.8, W=11.4, n=4.0, band_w=9.0,
+                    rb=0.6, dome=0.0, flare=0.04, head_bottom=3.0,
                     finish={"face": "polished", "shank": "brushed"}),
     "UN-0086": dict(face=("rbox", 8.6, 8.6, 1.3), H=13.8, W=11.4, n=2.8,
                     solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
@@ -202,7 +206,9 @@ def head_profile(spec):
     """
     hx = face_half(spec)[0]
     W, n, H = spec["W"], spec["n"], spec["H"]
-    rb = R_IN + T_BAND
+    # How far below the centre the outline closes: by default at the bottom of the
+    # band; a box head (UN-0085) closes higher and leaves the round band below.
+    rb = spec.get("head_bottom", R_IN + T_BAND)
     q = (1 - (hx / W) ** n) ** (1 / n)
     c = (H - q * rb) / (1 + q)
     return c, W, c + rb
@@ -218,8 +224,9 @@ def body_sdf(spec, x, y, z):
     if not spec.get("pyramid") and spec.get("head") != "ellipsoid":
         c, rx, ry = head_profile(spec)
         outer = smin(superellipse(x, y - c, rx, ry, spec["n"]), outer, 1.5)
-    outer = outer + DOME * np.minimum(np.abs(z) / w, 1.2) ** 2
-    return rmax(outer + RB, np.abs(z) - (w - RB)) - RB
+    rb = spec.get("rb", RB)
+    outer = outer + spec.get("dome", DOME) * np.minimum(np.abs(z) / w, 1.2) ** 2
+    return rmax(outer + rb, np.abs(z) - (w - rb)) - rb
 
 
 def loft_sdf(spec, x, y, z):
@@ -437,7 +444,7 @@ def band_engraving_area(spec):
     v runs from the front edge (+Z) to the back, so the text reads normally from
     below the front."""
     fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    hz = spec.get("band_w", BAND_W) / 2 - RB - 0.3
+    hz = spec.get("band_w", BAND_W) / 2 - spec.get("rb", RB) - 0.3
     span = math.radians(BAND_AREA_DEG)
     th = np.linspace(-math.pi / 2 - span, -math.pi / 2 + span, 97)
     zs = np.linspace(-hz, hz, 9)
