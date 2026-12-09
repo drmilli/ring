@@ -67,7 +67,9 @@ RINGS = {
     "UN-0086": dict(face=("rbox", 8.6, 8.6, 1.3), H=13.8, W=11.4, n=2.8,
                     solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
     "UN-0087": dict(pyramid=True, band_w=7.0, grid=0.075, tris=150000),
-    "UN-0088": dict(face=("ellipse", 8.6, 8.6), H=13.4, W=11.9, n=2.0, flare=0.24),
+    # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
+    "UN-0088": dict(face=("ellipse", 8.3, 9.0), H=13.4, W=12.3, head="ellipsoid", head_c=3.5,
+                    band_w=7.0, band_top=9.5, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
     "UN-0089": dict(face=("ellipse", 7.0, 8.8), H=13.8, W=11.9, n=2.0, flare=0.24, inlay=(0.0, 2.4)),
     "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
                     face_area_x=(-4.0, 6.5)),
@@ -184,9 +186,9 @@ def wedge_half(spec, y):
     full face length at the top to the band width at the bottom.
     """
     wb2 = spec.get("band_w", BAND_W) / 2
-    hz = DOME_R[2] if spec.get("pyramid") else face_half(spec)[1]
+    hz = DOME_R[2] if spec.get("pyramid") else spec.get("band_top", face_half(spec)[1])
     t = np.clip((y + R_IN + T_BAND) / (top_of(spec) + R_IN + T_BAND), 0.0, 1.0)
-    return wb2 + (hz - wb2) * t ** 1.15
+    return wb2 + (hz - wb2) * t ** spec.get("taper_pow", 1.15)
 
 
 def head_profile(spec):
@@ -210,7 +212,7 @@ def body_sdf(spec, x, y, z):
     rho = np.hypot(x, y)
     w = wedge_half(spec, y)
     outer = rho - (R_IN + T_BAND)
-    if not spec.get("pyramid"):
+    if not spec.get("pyramid") and spec.get("head") != "ellipsoid":
         c, rx, ry = head_profile(spec)
         outer = smin(superellipse(x, y - c, rx, ry, spec["n"]), outer, 1.5)
     outer = outer + DOME * np.minimum(np.abs(z) / w, 1.2) ** 2
@@ -228,6 +230,26 @@ def loft_sdf(spec, x, y, z):
     return face2d(spec, x / sx, z / sz) * np.minimum(sx, sz)
 
 
+def ellipsoid_head_sdf(spec, x, y, z):
+    """Round signets (UN-0088): an ellipsoid head, flat-cut by the face, flowing
+    into a domed band. The ellipsoid is sized so the face plane cuts exactly the
+    face oval out of it, and so it is `W` wide at its widest; its lower part fades
+    into the band, so seen from above the shoulders are rounded all the way round
+    and narrow smoothly into the band on either side."""
+    hx, hz = face_half(spec)
+    H, W, c = spec["H"], spec["W"], spec["head_c"]
+    q = math.sqrt(1 - (hx / W) ** 2)     # where the face plane cuts the ellipsoid
+    ry = (H - c) / math.sqrt(1 - q * q)
+    rz = hz / q
+    head = ellipsoid(x, y - c, z, W, ry, rz)
+    # Along the finger the head never reaches past the face: the side taper, which
+    # is exactly the face length at the face plane, trims it with a soft edge.
+    head = smax(head, np.abs(z) - wedge_half(spec, y), 1.5)
+    head = smax(head, spec.get("head_cut", -4.0) - y, 3.0)
+    band = body_sdf(spec, x, y, z)
+    return smin(head, band, spec.get("blend", 2.5))
+
+
 def metal_sdf(spec, x, y, z):
     """Distance to the metal. Everything is built inset by RO and offset at the
     end, so every convex edge is rounded by RO; the finger-hole rims get the
@@ -242,6 +264,9 @@ def metal_sdf(spec, x, y, z):
         lifted = ellipsoid(x, y - DOME_C, z, *(r + DIAMOND_RAISE - RO for r in DOME_R))
         raised = np.maximum(rmax(rmax(lifted, pyramid(x, y, z)), diamond2d(x, z)), DOME_C - y)
         d = smin(smin(band, dome, 2.5), raised, 0.6) - RO
+    elif spec.get("head") == "ellipsoid":
+        H, ro = spec["H"], spec.get("ro", RO)
+        d = rmax(ellipsoid_head_sdf(spec, x, y, z) + ro, y - (H - ro)) - ro
     else:
         H = spec["H"]
         d = rmax(rmax(band, loft_sdf(spec, x, y, z) + RO), y - (H - RO))

@@ -38,6 +38,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 // Usage: serve the project root, open /viewer/
 //   ?grid            all eight rings side by side (used for screenshots)
 //   &view=face|side|inside|three   camera angle for the grid
+//   &dir=x,y,z   custom camera direction for the grid
 //   &areas           tint the engraving areas so their placement is visible
 const MODELS = ["UN-0085","UN-0086","UN-0087","UN-0088","UN-0089","UN-0090","UN-0091","UN-0092"];
 const params = new URLSearchParams(location.search);
@@ -92,7 +93,8 @@ function frame(camera, root, dir) {
 const load = id => loader.loadAsync(`../public/models/${id}${params.get("suffix") ?? ""}.glb`).then(g => g.scene);
 
 if (grid) {
-  const dir = VIEWS[params.get("view") || "three"];
+  // &dir=x,y,z sets a custom camera direction, e.g. to match a reference photo.
+  const dir = params.get("dir") ? new THREE.Vector3(...params.get("dir").split(",").map(Number)) : VIEWS[params.get("view") || "three"];
   const cells = await Promise.all(MODELS.map(async id => {
     const scene = makeScene();
     const root = await load(id);
