@@ -78,7 +78,7 @@ export function ModelTabs() {
         return (
           <button key={id} type="button" onClick={() => setModel(id)} aria-pressed={active}
             className={cx(
-              "inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-3.5 text-[15px] transition",
+              "inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-3.5 text-[15px] transition max-sm:flex-1 max-sm:justify-center max-sm:px-3 max-sm:py-2.5 max-sm:text-sm",
               active ? "bg-ink text-white shadow-lg shadow-black/15" : "bg-white text-neutral-700 shadow-sm hover:shadow-md",
             )}>
             <ShapeIcon id={id} className="size-5" />
@@ -101,8 +101,8 @@ export function StepMenu({ className }: { className?: string }) {
         return (
           <button key={s.id} type="button" onClick={() => setStep(s.id)} aria-current={active ? "step" : undefined}
             className={cx(
-              "inline-flex shrink-0 items-center justify-end gap-3 rounded-full px-6 py-3 text-[15px] transition",
-              active ? "bg-white text-ink shadow-[0_8px_30px_rgba(0,0,0,0.06)] text-[17px] font-medium" : "text-neutral-600 hover:text-ink",
+              "inline-flex shrink-0 items-center justify-end gap-3 rounded-full px-6 py-3 text-[15px] transition max-sm:gap-2 max-sm:px-4 max-sm:py-2.5 max-sm:text-sm",
+              active ? "bg-white text-ink shadow-[0_8px_30px_rgba(0,0,0,0.06)] text-[17px] font-medium max-sm:text-sm" : "text-neutral-600 hover:text-ink",
             )}>
             {s.label}
             {active && <ArrowRight className="size-4" />}

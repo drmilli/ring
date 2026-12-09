@@ -37,7 +37,7 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "public" / "models"
 
 MM = 0.001          # mm -> metres on export
 R_IN = 9.07         # inner radius, US size 8 (18.14 mm inner diameter)
-T_BAND = 2.2        # band thickness at the bottom of the ring
+T_BAND = 1.8        # band thickness at the bottom of the ring
 BAND_W = 6.0        # band width at the bottom of the ring
 RO = 0.25           # edge rounding radius (face edge, cut-outs)
 RB = 1.1            # rounding of the band's outer edges
@@ -65,19 +65,19 @@ RINGS = {
     # Matched to the shop photo: a crisp box head. The square face spans nearly the
     # full width of the ring, flat side walls drop almost straight down with sharp
     # corners between them, and the wide band has flat sides and tight edges.
-    "UN-0085": dict(face=("rbox", 10.6, 9.6, 1.6), H=13.8, W=11.4, n=4.0, band_w=9.0,
+    "UN-0085": dict(face=("rbox", 10.6, 9.6, 1.6), H=13.0, W=11.1, n=4.0, band_w=7.6,
                     rb=0.6, dome=0.0, flare=0.04, head_bottom=3.0,
                     finish={"face": "polished", "shank": "brushed"}),
     "UN-0086": dict(face=("rbox", 8.6, 8.6, 1.3), H=13.8, W=11.4, n=2.8,
                     solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
     "UN-0087": dict(pyramid=True, band_w=7.0, grid=0.075, tris=150000),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
-    "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=13.4, W=12.3, head="ellipsoid", head_c=3.5,
-                    band_w=7.0, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
+    "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=12.7, W=11.3, head="ellipsoid", head_c=3.5,
+                    band_w=5.8, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
     # Same family with a longer, narrower oval. The black stripe in the turntable
     # video was a studio reflection: the shop photos show a plain polished face.
-    "UN-0089": dict(face=("ellipse", 7.9, 9.5), H=13.6, W=12.3, head="ellipsoid", head_c=3.5,
-                    band_w=7.0, band_top=10.0, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
+    "UN-0089": dict(face=("ellipse", 7.9, 9.5), H=12.9, W=10.6, head="ellipsoid", head_c=3.5,
+                    band_w=5.8, band_top=10.0, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
     "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
                     face_area_x=(-4.0, 6.5)),
     "UN-0091": dict(face=("rbox", 8.8, 7.6, 1.4), H=13.6, W=11.6, n=2.8, inlay=(0.0, 2.1),

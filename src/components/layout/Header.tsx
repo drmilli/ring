@@ -49,11 +49,11 @@ export function Header() {
 
 export function NavPills() {
   return (
-    <nav className="scrollbar-none flex gap-2 overflow-x-auto px-3 pt-5 sm:px-4">
+    <nav className="scrollbar-none flex gap-2 overflow-x-auto px-3 pt-5 max-sm:pt-3 sm:px-4">
       {site.nav.map(item => (
         <a key={item.label} href={item.href}
           className={cx(
-            "inline-flex shrink-0 items-center gap-2 rounded-full border px-6 py-3.5 text-[15px] transition",
+            "inline-flex shrink-0 items-center gap-2 rounded-full border px-6 py-3.5 text-[15px] transition max-sm:px-4 max-sm:py-2 max-sm:text-sm",
             "active" in item && item.active ? "border-ink bg-ink text-white" : "border-line text-neutral-600 hover:text-ink",
           )}>
           {item.label}

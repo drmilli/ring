@@ -17,7 +17,7 @@ function ViewerTools({ stage }: { stage: React.RefObject<HTMLDivElement | null> 
   const toggleAutoRotate = useConfigurator(s => s.toggleAutoRotate);
   const requestView = useConfigurator(s => s.requestView);
   return (
-    <div className="absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3 max-sm:gap-2 max-sm:[&>button]:size-11">
+    <div className="absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3 max-lg:top-2 max-lg:translate-y-0 max-sm:gap-2 max-sm:[&>button]:size-10">
       <IconButton aria-label="Reset view" title="Reset view" onClick={() => requestView("three")}>
         <ScanLine className="size-5" strokeWidth={1.6} />
       </IconButton>
@@ -85,11 +85,11 @@ export function Configurator({ prices }: { prices: PriceTable }) {
   }, [load]);
 
   return (
-    <main className="grid gap-4 px-3 pb-4 pt-5 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
-      <div className="flex min-w-0 flex-col gap-4">
+    <main className="grid gap-4 px-3 pb-4 pt-5 max-sm:gap-3 max-sm:pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+      <div className="flex min-w-0 flex-col gap-4 max-sm:gap-3">
         <ModelTabs />
 
-        <div className="flex min-h-[440px] flex-1 gap-2 lg:min-h-[540px]">
+        <div className="flex h-[min(56svh,460px)] min-h-[300px] gap-2 lg:h-auto lg:min-h-[540px] lg:flex-1">
           <div ref={stage} className="relative min-w-0 flex-1 bg-transparent [&:fullscreen]:bg-[#ece8e0]">
             <div className="absolute inset-0 lg:left-16"><SafeViewer /></div>
             <ViewerTools stage={stage} />

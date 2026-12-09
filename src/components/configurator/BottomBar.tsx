@@ -145,11 +145,12 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
   const p = priceOf(config, prices);
   const coating = coatingById(config.coatingId);
 
-  const outline = "inline-flex items-center gap-2 rounded-full border border-line px-5 py-3 text-[15px] text-neutral-700 transition hover:border-neutral-400 hover:text-ink";
+  const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-line px-5 py-3 text-[15px] text-neutral-700 transition hover:border-neutral-400 hover:text-ink max-sm:gap-1.5 max-sm:px-2 max-sm:py-2 max-sm:text-[13px]";
 
+  // On phones and tablets the bar sticks to the bottom of the screen, so price and Add to Cart stay in reach.
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[28px] bg-white/85 p-4 sm:gap-4 sm:p-5">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-3 rounded-[28px] bg-white/85 p-4 sm:gap-4 sm:p-5 max-lg:sticky max-lg:bottom-2 max-lg:z-20 max-lg:bg-white/95 max-lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-lg:backdrop-blur max-sm:gap-2 max-sm:rounded-3xl max-sm:p-3">
+      <div className="flex items-center gap-2 max-lg:hidden">
         <span className="relative grid h-[68px] w-[60px] place-items-center rounded-2xl bg-ink text-white">
           <ShapeIcon id={config.modelId} className="size-6" />
           <span className="absolute bottom-1.5 text-[11px]">{config.modelId.slice(3)}</span>
@@ -159,21 +160,21 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
           title={coating.label} aria-label={coating.label} />
       </div>
 
-      <div className="flex flex-wrap gap-2 sm:ml-auto lg:ml-6">
-        <button type="button" onClick={reset} className={cx(outline, "border-dashed")}><RotateCcw className="size-4" /> Reset</button>
-        <button type="button" onClick={() => setDialog("save")} className={outline}><Download className="size-4" /> Save/Load</button>
-        <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4" /> Ring Detail</button>
+      <div className="flex flex-wrap gap-2 lg:ml-6 max-sm:order-last max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+        <button type="button" onClick={reset} className={cx(outline, "border-dashed")}><RotateCcw className="size-4 shrink-0" /> Reset</button>
+        <button type="button" onClick={() => setDialog("save")} className={outline}><Download className="size-4 shrink-0" /> Save/Load</button>
+        <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4 shrink-0" /> Ring Detail</button>
       </div>
 
-      <div className="flex w-full items-center justify-between gap-5 sm:w-auto lg:ml-auto">
+      <div className="flex w-full items-center justify-between gap-5 sm:ml-auto sm:w-auto">
         <button type="button" disabled={busy || p.total === undefined}
           onClick={() => add(config, p.total, prices.currency)}
-          className="inline-flex items-center gap-3 rounded-full bg-ink px-7 py-4 text-[15px] text-white transition hover:bg-neutral-800 disabled:opacity-50">
+          className="inline-flex items-center gap-3 rounded-full bg-ink px-7 py-4 text-[15px] text-white transition hover:bg-neutral-800 disabled:opacity-50 max-sm:order-last max-sm:px-5 max-sm:py-3">
           {busy ? "Adding…" : "Add to Cart"} <ShoppingBag className="size-4" />
         </button>
-        <div className="text-right">
-          <p className="text-sm text-muted">Total price</p>
-          <p className="text-3xl font-semibold tracking-tight">{formatPrice(p.total, prices.currency, site.locale)}</p>
+        <div className="text-right max-sm:text-left">
+          <p className="text-sm text-muted max-sm:text-xs">Total price</p>
+          <p className="text-3xl font-semibold tracking-tight max-sm:text-2xl">{formatPrice(p.total, prices.currency, site.locale)}</p>
         </div>
       </div>
 
@@ -195,7 +196,7 @@ export function Toast() {
   if (!toast) return null;
   return (
     <div role="status" aria-live="polite"
-      className={cx("fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink px-6 py-3.5 text-sm text-white shadow-xl transition",
+      className={cx("fixed bottom-6 max-lg:bottom-40 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink px-6 py-3.5 text-sm text-white shadow-xl transition",
         visible ? "opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
       {toast.message}
       {toast.href && <a href={toast.href} className="rounded-full bg-accent px-3 py-1 font-medium text-ink">Checkout</a>}
