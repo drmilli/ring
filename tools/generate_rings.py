@@ -68,9 +68,12 @@ RINGS = {
                     solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
     "UN-0087": dict(pyramid=True, band_w=7.0, grid=0.075, tris=150000),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
-    "UN-0088": dict(face=("ellipse", 8.3, 9.0), H=13.4, W=12.3, head="ellipsoid", head_c=3.5,
-                    band_w=7.0, band_top=9.5, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
-    "UN-0089": dict(face=("ellipse", 7.0, 8.8), H=13.8, W=11.9, n=2.0, flare=0.24, inlay=(0.0, 2.4)),
+    "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=13.4, W=12.3, head="ellipsoid", head_c=3.5,
+                    band_w=7.0, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
+    # Same family with a longer, narrower oval. The black stripe in the turntable
+    # video was a studio reflection: the shop photos show a plain polished face.
+    "UN-0089": dict(face=("ellipse", 7.9, 9.5), H=13.6, W=12.3, head="ellipsoid", head_c=3.5,
+                    band_w=7.0, band_top=10.0, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
     "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
                     face_area_x=(-4.0, 6.5)),
     "UN-0091": dict(face=("rbox", 8.8, 7.6, 1.4), H=13.6, W=11.6, n=2.8, inlay=(0.0, 2.1),
@@ -80,7 +83,7 @@ RINGS = {
 }
 
 # Engraving zones per docs.md section 1.3.
-FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0090", "UN-0092"}
+FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0089", "UN-0090", "UN-0092"}
 
 # UN-0087: a broad dome carrying a raised diamond with inward-curving sides. The
 # diamond top is a shallow four-facet pyramid with ridges running to its tips.
@@ -238,9 +241,9 @@ def ellipsoid_head_sdf(spec, x, y, z):
     and narrow smoothly into the band on either side."""
     hx, hz = face_half(spec)
     H, W, c = spec["H"], spec["W"], spec["head_c"]
-    q = math.sqrt(1 - (hx / W) ** 2)     # where the face plane cuts the ellipsoid
-    ry = (H - c) / math.sqrt(1 - q * q)
-    rz = hz / q
+    k = hx / W                           # the face plane cuts the ellipsoid at this fraction of its width
+    ry = (H - c) / math.sqrt(1 - k * k)
+    rz = hz / k
     head = ellipsoid(x, y - c, z, W, ry, rz)
     # Along the finger the head never reaches past the face: the side taper, which
     # is exactly the face length at the face plane, trims it with a soft edge.

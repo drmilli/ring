@@ -47,10 +47,8 @@ export const MODELS: Record<ModelId, RingModel> = {
   }),
   "UN-0086": model("UN-0086", "Square face, corner stone", 219, { hasStones: true }),
   "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["band"] }),
-  "UN-0088": model("UN-0088", "Round face", 179),
-  "UN-0089": model("UN-0089", "Oval face, centre inlay", 229, {
-    hasInlay: true, engravingZones: ["band"],
-  }),
+  "UN-0088": model("UN-0088", "Oval face", 179),
+  "UN-0089": model("UN-0089", "Long oval face", 189),
   "UN-0090": model("UN-0090", "Cushion face, side inlay", 239, { hasInlay: true }),
   "UN-0091": model("UN-0091", "Inlay with channel stones", 279, {
     hasInlay: true, hasStones: true, engravingZones: ["band"],

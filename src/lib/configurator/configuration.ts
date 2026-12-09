@@ -92,6 +92,13 @@ export function decodeConfiguration(code: string): RingConfiguration | null {
       const { inner, ...rest } = data.engraving;
       data.engraving = { ...rest, band: { ...inner, text: String(inner?.text ?? "").slice(0, ENGRAVING_LIMITS.band) } };
     }
+    // Models can lose an option as the catalogue is corrected (UN-0089 turned out
+    // to have no inlay): drop such options instead of rejecting the whole design.
+    const model = MODELS[data?.modelId as ModelId];
+    if (model) {
+      if (!model.hasInlay) data.inlayId = null;
+      if (!model.hasStones) data.stoneId = null;
+    }
     const parsed = configurationSchema.safeParse(data);
     return parsed.success ? parsed.data : null;
   } catch {
