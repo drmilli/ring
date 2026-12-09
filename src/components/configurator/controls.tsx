@@ -57,13 +57,13 @@ export function ShapeIcon({ id, className }: { id: ModelId; className?: string }
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.6 };
   const shape = {
     "UN-0085": <rect x="5" y="5" width="14" height="14" rx="2.5" {...common} />,
-    "UN-0086": <><rect x="5" y="5" width="14" height="14" rx="2.5" {...common} /><circle cx="8" cy="8" r="1.2" fill="currentColor" /></>,
-    "UN-0087": <><circle cx="12" cy="12" r="8" {...common} /><path d="M12 5.5 L15.5 12 L12 18.5 L8.5 12 Z" {...common} /></>,
+    // "UN-0086": <><rect x="5" y="5" width="14" height="14" rx="2.5" {...common} /><circle cx="8" cy="8" r="1.2" fill="currentColor" /></>,
+    // "UN-0087": <><circle cx="12" cy="12" r="8" {...common} /><path d="M12 5.5 L15.5 12 L12 18.5 L8.5 12 Z" {...common} /></>,
     "UN-0088": <ellipse cx="12" cy="12" rx="7" ry="7.6" {...common} />,
     "UN-0089": <ellipse cx="12" cy="12" rx="6" ry="8" {...common} />,
-    "UN-0090": <><rect x="4.5" y="5" width="15" height="14" rx="3" {...common} /><rect x="6.3" y="6.8" width="2.6" height="10.4" fill="currentColor" /></>,
-    "UN-0091": <><rect x="5" y="6" width="14" height="12" rx="2" {...common} /><rect x="10.5" y="7.5" width="3" height="9" fill="currentColor" /><path d="M7 8v8M17 8v8" {...common} strokeDasharray="1 1.4" /></>,
-    "UN-0092": <><rect x="5" y="5" width="14" height="14" rx="4" {...common} /><path d="M16.5 8v8" {...common} strokeDasharray="1 1.4" /></>,
+    // "UN-0090": <><rect x="4.5" y="5" width="15" height="14" rx="3" {...common} /><rect x="6.3" y="6.8" width="2.6" height="10.4" fill="currentColor" /></>,
+    // "UN-0091": <><rect x="5" y="6" width="14" height="12" rx="2" {...common} /><rect x="10.5" y="7.5" width="3" height="9" fill="currentColor" /><path d="M7 8v8M17 8v8" {...common} strokeDasharray="1 1.4" /></>,
+    // "UN-0092": <><rect x="5" y="5" width="14" height="14" rx="4" {...common} /><path d="M16.5 8v8" {...common} strokeDasharray="1 1.4" /></>,
   }[id];
   return <svg viewBox="0 0 24 24" className={className} aria-hidden>{shape}</svg>;
 }
