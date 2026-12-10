@@ -94,11 +94,12 @@ RINGS = {
     # stripe in the video is a studio reflection; the face is plain.
     "UN-0090": dict(face=("rbox", 6.7, 8.9, 1.2), H=12.7, W=10.6, n=2.3,
                     band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
-    # Matched to the shop photo: a raised cushion plate (the engraving face) on a
-    # wider deck, with a channel of five stones on the deck either side of it.
-    "UN-0091": dict(face=("rbox", 7.6, 7.0, 2.8), plate_r=0.6,
-                    deck=(9.7, 7.0, 2.2, 0.8), H=11.9, W=10.8, n=2.0,
-                    band_w=12.4, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.1, deck_slope=0.32,
+    # Matched to the shop photos: a flat cushion face with bevels falling away on
+    # every side (no step), a channel of five stones in each side bevel, a low
+    # head and a wide band.
+    "UN-0091": dict(face=("rbox", 7.6, 7.0, 2.8), deck=(9.7, 8.0, 2.4), bevel=0.32,
+                    H=11.9, W=10.8, n=2.0,
+                    band_w=12.4, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.1,
                     channels=[-8.65, 8.65], stone_row=(5, 0.55, 1.6)),
     # Matched to the turntable video: a cushion rectangle, a little longer along
     # the finger, on a tapering band with sweeping shoulders. The dotted line on
@@ -198,21 +199,22 @@ def channel_region(spec, xc, x, z):
     return np.maximum(rbox2(x - xc, z, 0.65, 50.0, 0.0), face2d(spec, x, z) + 0.7)
 
 
-def deck_top(spec, x):
-    """Height of the deck top at x: flat under the plate, then sloping down at
-    deck_slope (UN-0091: the stone strips are bevels falling away from the face)."""
+def deck_top(spec, x, z):
+    """Height of the top at (x, z): flat on the face, then falling away at the
+    bevel slope outside it (UN-0091: the stones sit in the side bevels)."""
     H = deck_spec(spec)["H"]
-    k = spec.get("deck_slope", 0.0)
-    return H - k * np.maximum(np.abs(x) - spec["face"][1], 0.0)
+    k = spec.get("bevel", 0.0)
+    return H - k * np.maximum(face2d(spec, x, z), 0.0)
 
 
 def deck_spec(spec):
-    """For a ring with a raised plate (UN-0091): the ring as if it ended at the deck
-    the plate sits on, so the body, shoulders and channels are built on the deck."""
+    """For a ring whose top outline is wider than its face (UN-0091): the ring as
+    if its face were that outline, so the body, shoulders and channels are built
+    on it. The face proper is flat; outside it the top bevels down."""
     if "deck" not in spec:
         return spec
-    hx, hz, r, drop = spec["deck"]
-    return {**spec, "face": ("rbox", hx, hz, r), "H": spec["H"] - drop}
+    hx, hz, r = spec["deck"]
+    return {**spec, "face": ("rbox", hx, hz, r)}
 
 
 def top_of(spec):
@@ -310,16 +312,17 @@ def metal_sdf(spec, x, y, z):
         H = base["H"]
         band = body_sdf(base, x, y, z) + RO
         top = y - (H - RO)
-        if spec.get("deck_slope"):
-            k = spec["deck_slope"]
-            top = np.maximum(top, (top + k * (np.abs(x) - spec["face"][1])) / math.sqrt(1 + k * k))
+        if spec.get("bevel"):
+            # Flat face, then bevels falling away on every side: no step.
+            k = spec["bevel"]
+            top = rmax(top, (top + k * face2d(spec, x, z)) / math.sqrt(1 + k * k))
         d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), top)
         # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
         if "inlay" in spec:
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
             d = rmax(d, RO - groove)
         for xc in spec.get("channels", []):
-            ch = np.maximum(channel_region(spec, xc, x, z), (deck_top(spec, x) - 0.55) - y)
+            ch = np.maximum(channel_region(spec, xc, x, z), (deck_top(spec, x, z) - 0.55) - y)
             d = rmax(d, RO - ch)
         for cx, cz, r in spec.get("solo_stones", []):
             if spec.get("seat") == "square":
@@ -329,13 +332,6 @@ def metal_sdf(spec, x, y, z):
             seat = np.maximum(np.hypot(x - cx, z - cz) - r * 1.05, (H - 1.0) - y)
             d = rmax(d, RO - seat)
         d = d - RO
-        if "deck" in spec:
-            # The raised plate, its edges rounded by plate_r so it reads as a cushion,
-            # with a small fillet where it meets the deck.
-            pr = spec.get("plate_r", RO)
-            plate = rmax(face2d(spec, x, z) + pr, y - (spec["H"] - pr)) - pr
-            plate = np.maximum(plate, (H - 1.0) - y)
-            d = smin(d, plate, 0.3)
     # Finger hole, with its rims rounded by the comfort radius RC.
     return rmax(d + RC, (R_IN + RC) - rho) - RC
 
@@ -461,10 +457,10 @@ def stones_mesh(spec):
     if not placed:
         return None
     all_tris = []
-    k = spec.get("deck_slope", 0.0)
+    k = spec.get("bevel", 0.0)
     for cx, cz, r in placed:
         tris, ch = brilliant(r)
-        y0 = (deck_top(spec, np.array(cx)) if "deck" in spec else H) - 0.1 - ch
+        y0 = (deck_top(spec, np.array(cx), np.array(cz)) if "deck" in spec else H) - 0.1 - ch
         if k:
             # Tilt the stone to lie in the sloping strip.
             a = -math.copysign(math.atan(k), cx)
