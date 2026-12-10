@@ -51,7 +51,8 @@ INLAY_DEPTH = 0.7
 BAND_AREA_DEG = 55  # the band engraving strip spans this far either side of the bottom
 INLAY_MARGIN = 0.8  # metal rim between inlay ends and the face edge
 
-# Face shapes: ("rbox", half_x, half_z, corner_radius) or ("ellipse", half_x, half_z).
+# Face shapes: ("rbox", half_x, half_z, corner_radius), ("ellipse", half_x, half_z)
+# or ("oct", half_x, half_z, chamfer): a rectangle with its corners cut off.
 # x runs across the finger, z along the finger.
 #
 # The body is one lofted solid, as in the reference videos:
@@ -65,12 +66,17 @@ RINGS = {
     # Matched to the shop photo: a crisp box head. The square face spans nearly the
     # full width of the ring, flat side walls drop almost straight down with sharp
     # corners between them, and the wide band has flat sides and tight edges.
-    "UN-0085": dict(face=("rbox", 10.6, 9.6, 1.6), H=13.0, W=11.1, n=4.0, band_w=7.6,
-                    rb=0.6, dome=0.0, flare=0.04, head_bottom=3.0,
-                    finish={"face": "polished", "shank": "brushed"}),
-    "UN-0086": dict(face=("rbox", 8.6, 8.6, 1.3), H=13.8, W=11.4, n=2.8,
-                    solo_stones=[(-5.8, -5.8, 0.8)], face_area=0.5),
-    "UN-0087": dict(pyramid=True, band_w=7.0, grid=0.075, tris=150000),
+    # Matched to the shop photo (ab4766): an octagonal face, a rectangle with its
+    # corners cut off, lofted down into the band so the shoulders are flat facets
+    # and the corner cuts run on down them as facet lines. Polished all over.
+    "UN-0085": dict(face=("oct", 8.0, 8.8, 2.0), H=13.0, W=11.2, n=3.0, band_w=7.4,
+                    rb=0.7, dome=0.1, flare=0.08, taper_pow=1.3),
+    # Matched to the shop photo: a cushion-square face with crisp edges, flat
+    # flaring sides and one small diamond in a sunken square seat near a corner.
+    "UN-0086": dict(face=("rbox", 9.2, 8.9, 2.5), H=12.4, W=10.2, n=2.2, band_w=7.0,
+                    taper_pow=1.25, rb=0.8, dome=0.2, flare=0.04,
+                    solo_stones=[(-6.6, 6.1, 0.8)], seat="square", face_area=0.5),
+    "UN-0087": dict(pyramid=True, band_w=12.0, taper_pow=1.0, rb=1.2, grid=0.075, tris=150000),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
     "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=12.7, W=11.3, head="ellipsoid", head_c=3.5,
                     band_w=5.8, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
@@ -78,27 +84,37 @@ RINGS = {
     # video was a studio reflection: the shop photos show a plain polished face.
     "UN-0089": dict(face=("ellipse", 7.9, 9.5), H=12.9, W=10.6, head="ellipsoid", head_c=3.5,
                     band_w=5.8, band_top=10.0, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
-    "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
-                    face_area_x=(-4.0, 6.5)),
+    # Matched to the turntable video: a long rectangular face running along the
+    # finger on a very wide band that tapers straight back from it. The black
+    # stripe in the video is a studio reflection; the face is plain.
+    "UN-0090": dict(face=("rbox", 6.7, 8.9, 1.2), H=12.7, W=10.6, n=2.3,
+                    band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
     # Matched to the shop photo: a raised cushion plate (the engraving face) on a
     # wider deck, with a channel of five stones on the deck either side of it.
     "UN-0091": dict(face=("rbox", 7.4, 7.9, 2.8), plate_r=0.7,
                     deck=(10.0, 7.9, 2.4, 0.9), H=12.5, W=10.3, n=2.5,
                     band_w=9.0, taper_pow=1.6, rb=0.7, dome=0.2, flare=0.05,
                     channels=[-8.7, 8.7], stone_row=(5, 0.6, 1.72)),
-    # The stone line on UN-0092 is unconfirmed (docs.md section 16, question 5).
-    "UN-0092": dict(face=("rbox", 8.0, 8.4, 2.6), H=13.6, W=11.6, n=2.5, channels=[6.7]),
+    # Matched to the turntable video: a cushion rectangle, a little longer along
+    # the finger, on a tapering band with sweeping shoulders. The dotted line on
+    # the top rim in the video is the studio's LED strip reflecting, not stones,
+    # and the black stripe on the face is a reflection too.
+    "UN-0092": dict(face=("rbox", 7.0, 8.6, 2.6), H=12.5, W=10.2, n=2.3,
+                    band_w=9.5, taper_pow=1.1, rb=0.9, dome=0.3, flare=0.09),
 }
 
 # Engraving zones per docs.md section 1.3.
 FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0089", "UN-0090", "UN-0091", "UN-0092"}
 
-# UN-0087: a broad dome carrying a raised diamond with inward-curving sides. The
-# diamond top is a shallow four-facet pyramid with ridges running to its tips.
-DOME_C, DOME_R = 5.0, (9.8, 11.0, 10.5)
-PYR_A, PYR_APEX = 0.45, 17.6
-DIAMOND_RAISE = 0.9
-DIAMOND = (6.5, 7.5, 0.85)  # half-width across, half-length along the finger, side curvature
+# UN-0087 (matched to the turntable video): a broad round dome with a second,
+# diamond-shaped dome rising out of it: four gently bulging faces meeting in
+# ridges along and across the finger. Where it leaves the round dome the crease
+# draws a diamond with inward-curving sides; along the finger its ridges run out
+# to the ring's edges.
+DOME_C, DOME_R = 5.0, (9.8, 10.0, 10.5)
+SPIRE = (10.4, 13.0, 11.6)      # the diamond dome's half-width across, along the finger, height
+PYR_APEX = DOME_C + SPIRE[2]
+DIAMOND = (7.0, 9.5, 0.8)      # the crease outline, for the face material split
 
 
 # ---------------------------------------------------------------- SDF helpers
@@ -152,8 +168,19 @@ def ellipsoid(x, y, z, rx, ry, rz):
     return k0 * (k0 - 1.0) / np.maximum(k1, 1e-9)
 
 
+def oct2(x, z, hx, hz, c):
+    ax, az = np.abs(x), np.abs(z)
+    # rmax keeps the distance true outside the corners, so the RO offset rounds the
+    # facet edges instead of leaving a sawtooth.
+    r = 0.3
+    d = rmax(rmax(ax - (hx - r), az - (hz - r)), (ax + az - (hx + hz - c * math.sqrt(2))) / math.sqrt(2) + r)
+    return d - r
+
+
 def face2d(spec, x, z):
     kind, *p = spec["face"]
+    if kind == "oct":
+        return oct2(x, z, *p)
     return rbox2(x, z, *p) if kind == "rbox" else ellipse2(x, z, *p)
 
 
@@ -163,9 +190,17 @@ def face_half(spec):
     return spec["face"][1], spec["face"][2]
 
 
+def spire(x, y, z):
+    """Approximate distance to the diamond dome: an ellipsoid whose horizontal
+    sections are diamonds, so its four faces bulge gently and meet in ridges."""
+    X, Z, R = SPIRE
+    g = np.abs(x) / X + np.abs(z) / Z
+    return (np.sqrt(g * g + ((y - DOME_C) / R) ** 2) - 1.0) * min(X, R) * 0.8
+
+
 def pyramid(x, y, z):
-    n = math.sqrt(2 * PYR_A * PYR_A + 1)
-    return np.maximum.reduce([(sx * PYR_A * x + y + sz * PYR_A * z - PYR_APEX) / n
+    n = math.sqrt(2 * 0.45 * 0.45 + 1)
+    return np.maximum.reduce([(sx * 0.45 * x + y + sz * 0.45 * z - PYR_APEX) / n
                               for sx in (-1, 1) for sz in (-1, 1)])
 
 
@@ -285,12 +320,11 @@ def metal_sdf(spec, x, y, z):
     band = body_sdf(spec, x, y, z) + RO
     if spec.get("pyramid"):
         rx, ry, rz = DOME_R
-        dome = ellipsoid(x, y - DOME_C, z, rx - RO, ry - RO, rz - RO)
-        # Raised diamond: the dome surface lifted by DIAMOND_RAISE inside the diamond
-        # outline, then cut by the pyramid planes so ridges run out to the tips.
-        lifted = ellipsoid(x, y - DOME_C, z, *(r + DIAMOND_RAISE - RO for r in DOME_R))
-        raised = np.maximum(rmax(rmax(lifted, pyramid(x, y, z)), diamond2d(x, z)), DOME_C - y)
-        d = smin(smin(band, dome, 2.5), raised, 0.6) - RO
+        body = smin(band, ellipsoid(x, y - DOME_C, z, rx - RO, ry - RO, rz - RO), 2.5)
+        # The diamond dome, trimmed by the ring's side taper; a small fillet keeps
+        # the crease where it meets the round dome crisp but clean.
+        tip = rmax(spire(x, y, z) + RO, np.abs(z) - (wedge_half(spec, y) - RO))
+        d = smin(body, np.maximum(tip, DOME_C - y), 0.3) - RO
     elif spec.get("head") == "ellipsoid":
         H, ro = spec["H"], spec.get("ro", RO)
         d = rmax(ellipsoid_head_sdf(spec, x, y, z) + ro, y - (H - ro)) - ro
@@ -307,6 +341,10 @@ def metal_sdf(spec, x, y, z):
             ch = np.maximum(channel_region(spec, xc, x, z), (H - 0.55) - y)
             d = rmax(d, RO - ch)
         for cx, cz, r in spec.get("solo_stones", []):
+            if spec.get("seat") == "square":
+                # A shallow square bezel around the stone, like a box setting.
+                seat = np.maximum(rbox2(x - cx, z - cz, r * 1.55, r * 1.55, 0.25), (H - 0.45) - y)
+                d = rmax(d, RO - seat)
             seat = np.maximum(np.hypot(x - cx, z - cz) - r * 1.05, (H - 1.0) - y)
             d = rmax(d, RO - seat)
         d = d - RO

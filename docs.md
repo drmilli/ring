@@ -51,14 +51,14 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 
 | Model ID | Face shape | Default finish | Inlay | Stones | Engraving zones |
 |---|---|---|---|---|---|
-| UN-0085 | Square, flat | Polished face, brushed sides | — | — | Face, band |
-| UN-0086 | Square, flat | Polished | — | 1 small stone in a face corner | Face, band |
-| UN-0087 | Dome with raised pyramid / diamond facet | Polished | — | — | Band only (no flat face) |
+| UN-0085 | Octagon (rectangle with cut corners, about 16 × 17.6 mm), flat; faceted shoulders | Polished | — | — | Face, band |
+| UN-0086 | Cushion square (about 18.4 × 17.8 mm), flat; flat sides sweeping into the band | Polished | — | 1 small diamond in a sunken square seat near a face corner | Face, band |
+| UN-0087 | Broad dome with a raised four-sided diamond dome: gently bulging faces, ridges along and across the finger, inward-curving crease; very wide band | Polished | — | — | Band only (no flat face) |
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
 | UN-0089 | Long oval (about 14.8 × 17.9 mm), flat; egg-shaped head | Polished | — (the stripe in the video is a reflection; the shop photos show a plain face) | — | Face, band |
-| UN-0090 | Wide square / cushion, flat | Polished | Black stripe, offset to one side | — | Face (beside the inlay), band |
+| UN-0090 | Long rectangle (about 13.4 × 17.8 mm), flat, running along the finger; very wide band tapering straight back | Polished | — (the stripe in the video is a reflection; the face is plain) | — | Face, band |
 | UN-0091 | Cushion plate (about 14.8 × 15.8 mm), raised on a wider deck | Polished | — (the shop photo shows no inlay) | Two channels of five stones on the deck, either side of the plate | Face, band |
-| UN-0092 | Cushion square, flat | Polished | — | Possible thin stone line on one edge (to be confirmed) | Face, band |
+| UN-0092 | Cushion rectangle (about 14 × 17.2 mm), flat, slightly longer along the finger; tapering band | Polished | — | — (the dotted line in the video is the studio light strip reflecting on the rim) | Face, band |
 
 Notes:
 
@@ -188,7 +188,7 @@ Finishes are applied per zone:
 - **Face:** the top plate of the signet.
 - **Shank:** the band and shoulders.
 
-UN-0085 ships with a mixed default (polished face, brushed shank). Other models default to polished on both zones. Customers may change each zone independently.
+All models default to polished on both zones (the UN-0085 shop photo shows it polished all over). Customers may change each zone independently.
 
 Material properties should be controlled through physically based rendering (PBR). A brushed finish requires a directional roughness / normal texture aligned with the band.
 

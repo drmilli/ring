@@ -2,12 +2,12 @@
 // options. Demo prices are placeholders; with Shopify connected, prices come from
 // the store (see src/lib/shopify/pricing.ts).
 
-// Only the rings already matched to the shop photos are on the site. The others
-// are commented out here and in MODELS below (and in ShapeIcon in
-// components/configurator/controls.tsx) until their models are updated.
+// All eight rings are matched to the shop photos or turntable videos. To take one
+// off the site, comment it out here, in MODELS below and in ShapeIcon in
+// components/configurator/controls.tsx.
 export const MODEL_IDS = [
-  "UN-0085", /* "UN-0086", "UN-0087", */ "UN-0088",
-  "UN-0089", /* "UN-0090", */ "UN-0091", /* "UN-0092", */
+  "UN-0085", "UN-0086", "UN-0087", "UN-0088",
+  "UN-0089", "UN-0090", "UN-0091", "UN-0092",
 ] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
 
@@ -45,16 +45,14 @@ const model = (
 
 // Features per docs.md section 1.3.
 export const MODELS: Record<ModelId, RingModel> = {
-  "UN-0085": model("UN-0085", "Square face, brushed sides", 189, {
-    defaultFinish: { face: "polished", shank: "brushed" },
-  }),
-  // "UN-0086": model("UN-0086", "Square face, corner stone", 219, { hasStones: true }),
-  // "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["band"] }),
+  "UN-0085": model("UN-0085", "Octagonal face", 189),
+  "UN-0086": model("UN-0086", "Square face, corner stone", 219, { hasStones: true }),
+  "UN-0087": model("UN-0087", "Dome with raised diamond", 249, { engravingZones: ["band"] }),
   "UN-0088": model("UN-0088", "Oval face", 179),
   "UN-0089": model("UN-0089", "Long oval face", 189),
-  // "UN-0090": model("UN-0090", "Cushion face, side inlay", 239, { hasInlay: true }),
+  "UN-0090": model("UN-0090", "Long face, wide band", 239),
   "UN-0091": model("UN-0091", "Cushion face, channel stones", 279, { hasStones: true }),
-  // "UN-0092": model("UN-0092", "Cushion face, stone line", 229, { hasStones: true }),
+  "UN-0092": model("UN-0092", "Cushion face", 229),
 };
 
 // Coatings from the BRAUNING coating sheet ("Unsere Beschichtungsmöglichkeiten").
