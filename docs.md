@@ -57,7 +57,7 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
 | UN-0089 | Long oval (about 14.8 × 17.9 mm), flat; egg-shaped head | Polished | — (the stripe in the video is a reflection; the shop photos show a plain face) | — | Face, band |
 | UN-0090 | Wide square / cushion, flat | Polished | Black stripe, offset to one side | — | Face (beside the inlay), band |
-| UN-0091 | Square, flat | Polished | Black stripe, centred | Channel-set stones along both face edges | Band |
+| UN-0091 | Cushion plate (about 14.8 × 15.8 mm), raised on a wider deck | Polished | — (the shop photo shows no inlay) | Two channels of five stones on the deck, either side of the plate | Face, band |
 | UN-0092 | Cushion square, flat | Polished | — | Possible thin stone line on one edge (to be confirmed) | Face, band |
 
 Notes:

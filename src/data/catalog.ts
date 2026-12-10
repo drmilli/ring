@@ -7,7 +7,7 @@
 // components/configurator/controls.tsx) until their models are updated.
 export const MODEL_IDS = [
   "UN-0085", /* "UN-0086", "UN-0087", */ "UN-0088",
-  "UN-0089", /* "UN-0090", "UN-0091", "UN-0092", */
+  "UN-0089", /* "UN-0090", */ "UN-0091", /* "UN-0092", */
 ] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
 
@@ -53,9 +53,7 @@ export const MODELS: Record<ModelId, RingModel> = {
   "UN-0088": model("UN-0088", "Oval face", 179),
   "UN-0089": model("UN-0089", "Long oval face", 189),
   // "UN-0090": model("UN-0090", "Cushion face, side inlay", 239, { hasInlay: true }),
-  // "UN-0091": model("UN-0091", "Inlay with channel stones", 279, {
-  //   hasInlay: true, hasStones: true, engravingZones: ["band"],
-  // }),
+  "UN-0091": model("UN-0091", "Cushion face, channel stones", 279, { hasStones: true }),
   // "UN-0092": model("UN-0092", "Cushion face, stone line", 229, { hasStones: true }),
 };
 

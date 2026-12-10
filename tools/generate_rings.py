@@ -80,14 +80,18 @@ RINGS = {
                     band_w=5.8, band_top=10.0, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
     "UN-0090": dict(face=("rbox", 9.2, 8.8, 1.8), H=14.0, W=11.4, n=3.0, inlay=(-6.3, 1.45),
                     face_area_x=(-4.0, 6.5)),
-    "UN-0091": dict(face=("rbox", 8.8, 7.6, 1.4), H=13.6, W=11.6, n=2.8, inlay=(0.0, 2.1),
-                    channels=[-7.5, 7.5]),
+    # Matched to the shop photo: a raised cushion plate (the engraving face) on a
+    # wider deck, with a channel of five stones on the deck either side of it.
+    "UN-0091": dict(face=("rbox", 7.4, 7.9, 2.8), plate_r=0.7,
+                    deck=(10.0, 7.9, 2.4, 0.9), H=12.5, W=10.3, n=2.5,
+                    band_w=9.0, taper_pow=1.6, rb=0.7, dome=0.2, flare=0.05,
+                    channels=[-8.7, 8.7], stone_row=(5, 0.6, 1.72)),
     # The stone line on UN-0092 is unconfirmed (docs.md section 16, question 5).
     "UN-0092": dict(face=("rbox", 8.0, 8.4, 2.6), H=13.6, W=11.6, n=2.5, channels=[6.7]),
 }
 
 # Engraving zones per docs.md section 1.3.
-FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0089", "UN-0090", "UN-0092"}
+FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0089", "UN-0090", "UN-0091", "UN-0092"}
 
 # UN-0087: a broad dome carrying a raised diamond with inward-curving sides. The
 # diamond top is a shallow four-facet pyramid with ridges running to its tips.
@@ -179,7 +183,20 @@ def inlay_region(spec, x, z):
 
 
 def channel_region(spec, xc, x, z):
+    if "stone_row" in spec:
+        # A slot just long enough for the row of stones.
+        count, r, pitch = spec["stone_row"]
+        return rbox2(x - xc, z, r + 0.08, (count - 1) * pitch / 2 + r + 0.25, r * 0.6)
     return np.maximum(rbox2(x - xc, z, 0.65, 50.0, 0.0), face2d(spec, x, z) + 0.7)
+
+
+def deck_spec(spec):
+    """For a ring with a raised plate (UN-0091): the ring as if it ended at the deck
+    the plate sits on, so the body, shoulders and channels are built on the deck."""
+    if "deck" not in spec:
+        return spec
+    hx, hz, r, drop = spec["deck"]
+    return {**spec, "face": ("rbox", hx, hz, r), "H": spec["H"] - drop}
 
 
 def top_of(spec):
@@ -278,8 +295,10 @@ def metal_sdf(spec, x, y, z):
         H, ro = spec["H"], spec.get("ro", RO)
         d = rmax(ellipsoid_head_sdf(spec, x, y, z) + ro, y - (H - ro)) - ro
     else:
-        H = spec["H"]
-        d = rmax(rmax(band, loft_sdf(spec, x, y, z) + RO), y - (H - RO))
+        base = deck_spec(spec)
+        H = base["H"]
+        band = body_sdf(base, x, y, z) + RO
+        d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), y - (H - RO))
         # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
         if "inlay" in spec:
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
@@ -291,6 +310,13 @@ def metal_sdf(spec, x, y, z):
             seat = np.maximum(np.hypot(x - cx, z - cz) - r * 1.05, (H - 1.0) - y)
             d = rmax(d, RO - seat)
         d = d - RO
+        if "deck" in spec:
+            # The raised plate, its edges rounded by plate_r so it reads as a cushion,
+            # with a small fillet where it meets the deck.
+            pr = spec.get("plate_r", RO)
+            plate = rmax(face2d(spec, x, z) + pr, y - (spec["H"] - pr)) - pr
+            plate = np.maximum(plate, (H - 1.0) - y)
+            d = smin(d, plate, 0.3)
     # Finger hole, with its rims rounded by the comfort radius RC.
     return rmax(d + RC, (R_IN + RC) - rho) - RC
 
@@ -405,7 +431,14 @@ def stones_mesh(spec):
     for cx, cz, r in spec.get("solo_stones", []):
         placed.append((cx, cz, r))
     hz = face_half(spec)[1]
-    for xc in spec.get("channels", []):
+    if "stone_row" in spec:
+        count, r, pitch = spec["stone_row"]
+        top = deck_spec(spec)["H"]
+        for xc in spec.get("channels", []):
+            for k in range(count):
+                placed.append((xc, (k - (count - 1) / 2) * pitch, r))
+        H = top
+    for xc in spec.get("channels", []) if "stone_row" not in spec else []:
         r, pitch = 0.575, 1.3
         span = 2 * (hz - 1.4)
         count = int(span // pitch) + 1
@@ -570,7 +603,7 @@ def bounds(spec):
     if spec.get("pyramid"):
         hx, hz = DOME_R[0], DOME_R[2]
     else:
-        hx, hz = face_half(spec)
+        hx, hz = face_half(deck_spec(spec))
         hx = max(hx, spec["W"])
     top = top_of(spec)
     x = max(rb, hx) + 0.8

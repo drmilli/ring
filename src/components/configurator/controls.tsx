@@ -62,7 +62,7 @@ export function ShapeIcon({ id, className }: { id: ModelId; className?: string }
     "UN-0088": <ellipse cx="12" cy="12" rx="7" ry="7.6" {...common} />,
     "UN-0089": <ellipse cx="12" cy="12" rx="6" ry="8" {...common} />,
     // "UN-0090": <><rect x="4.5" y="5" width="15" height="14" rx="3" {...common} /><rect x="6.3" y="6.8" width="2.6" height="10.4" fill="currentColor" /></>,
-    // "UN-0091": <><rect x="5" y="6" width="14" height="12" rx="2" {...common} /><rect x="10.5" y="7.5" width="3" height="9" fill="currentColor" /><path d="M7 8v8M17 8v8" {...common} strokeDasharray="1 1.4" /></>,
+    "UN-0091": <><rect x="7" y="5" width="10" height="14" rx="2.5" {...common} /><path d="M4.5 9v6M19.5 9v6" {...common} strokeDasharray="1 1.4" /></>,
     // "UN-0092": <><rect x="5" y="5" width="14" height="14" rx="4" {...common} /><path d="M16.5 8v8" {...common} strokeDasharray="1 1.4" /></>,
   }[id];
   return <svg viewBox="0 0 24 24" className={className} aria-hidden>{shape}</svg>;
