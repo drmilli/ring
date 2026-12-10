@@ -73,8 +73,10 @@ RINGS = {
                     rb=0.35, dome=0.0, flare=0.05, taper_pow=1.0),
     # Matched to the shop photo: a cushion-square face with crisp edges, flat
     # flaring sides and one small diamond in a sunken square seat near a corner.
-    "UN-0086": dict(face=("rbox", 9.2, 8.9, 2.5), H=12.4, W=10.2, n=2.2, band_w=7.0,
-                    taper_pow=1.25, rb=0.8, dome=0.2, flare=0.04,
+    # The front and back bulge slightly below the face and curve down into the
+    # band (taper_pow < 1 with band_top past the face); the sides round off too.
+    "UN-0086": dict(face=("rbox", 9.2, 8.9, 2.5), H=12.4, W=10.8, n=2.1, band_w=7.4,
+                    band_top=9.4, taper_pow=0.6, rb=1.0, dome=0.3, flare=0.1,
                     solo_stones=[(-6.6, 6.1, 0.8)], seat="square", face_area=0.5),
     "UN-0087": dict(pyramid=True, band_w=12.0, taper_pow=1.0, rb=1.2, grid=0.075, tris=150000),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
