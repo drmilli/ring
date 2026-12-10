@@ -51,7 +51,7 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 
 | Model ID | Face shape | Default finish | Inlay | Stones | Engraving zones |
 |---|---|---|---|---|---|
-| UN-0085 | Octagon (rectangle with cut corners, about 16 × 17.6 mm), flat; faceted shoulders | Polished | — | — | Face, band |
+| UN-0085 | Octagon (rectangle with cut corners, about 14.8 across × 12.8 mm along the finger), flat; faceted shoulders; wide band of near-constant width | Polished | — | — | Face, band |
 | UN-0086 | Cushion square (about 18.4 × 17.8 mm), flat; flat sides sweeping into the band | Polished | — | 1 small diamond in a sunken square seat near a face corner | Face, band |
 | UN-0087 | Broad dome with a raised four-sided diamond dome: gently bulging faces, ridges along and across the finger, inward-curving crease; very wide band | Polished | — | — | Band only (no flat face) |
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
