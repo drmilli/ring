@@ -52,12 +52,12 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 | Model ID | Face shape | Default finish | Inlay | Stones | Engraving zones |
 |---|---|---|---|---|---|
 | UN-0085 | Octagon (rectangle with cut corners, about 14.8 across × 12.8 mm along the finger), flat; faceted shoulders; wide band of near-constant width | Polished | — | — | Face, band |
-| UN-0086 | Cushion square (about 18.4 × 17.8 mm), flat; flat sides sweeping into the band | Polished | — | 1 small diamond in a sunken square seat near a face corner | Face, band |
-| UN-0087 | Broad dome with a raised four-sided diamond dome: gently bulging faces, ridges along and across the finger, inward-curving crease; very wide band | Polished | — | — | Band only (no flat face) |
+| UN-0086 | Same shape as UN-0092: cushion rectangle (about 14 × 17.2 mm), flat; tapering band | Polished | — | 1 small diamond in a sunken square seat near a face corner | Face, band |
+| UN-0087 | Flat square face set on its point (turned 45°, about 12.7 mm a side), with a flat triangular facet falling from each edge into the band | Polished | — | — | Face, band |
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
 | UN-0089 | Long oval (about 14.8 × 17.9 mm), flat; egg-shaped head | Polished | — (the stripe in the video is a reflection; the shop photos show a plain face) | — | Face, band |
 | UN-0090 | Long rectangle (about 13.4 × 17.8 mm), flat, running along the finger; very wide band tapering straight back | Polished | — (the stripe in the video is a reflection; the face is plain) | — | Face, band |
-| UN-0091 | Cushion plate (about 14.8 × 15.8 mm), raised on a wider deck | Polished | — (the shop photo shows no inlay) | Two channels of five stones on the deck, either side of the plate | Face, band |
+| UN-0091 | Cushion plate (about 15.2 across × 14 mm along the finger), raised on a wider deck; low head on a wide, barely tapering band | Polished | — (the shop photos show no inlay) | Two channels of five stones in bevelled strips sloping away from either side of the plate | Face, band |
 | UN-0092 | Cushion rectangle (about 14 × 17.2 mm), flat, slightly longer along the finger; tapering band | Polished | — | — (the dotted line in the video is the studio light strip reflecting on the rim) | Face, band |
 
 Notes:
@@ -235,7 +235,7 @@ Requirements:
 - **Face engraving:** The signet face is flat on most models, so face engraving is the primary option. Text is laid out on a plane and does not need to bend. Initials and short monograms suit this zone. Instead of text, the customer can upload an image (logo, crest, monogram; PNG, JPG or WebP) for the face only. The preview engraves its dark parts, or its visible shapes when it has transparency, with an option to invert. The image is stored in Shopify Files and its URL is added to the order line (see README, "Face images"); the workshop checks every image before engraving.
 - **Band engraving:** Text runs around the outside of the band, centred on the bottom of the ring, and must follow its curved, domed surface. Suits longer text such as dates and names (up to 20 characters).
 
-UN-0087 has no flat face and supports band engraving only. On inlay models, face engraving is limited to the metal area beside the inlay, or disabled, as listed in Section 1.3.
+On inlay models, face engraving is limited to the metal area beside the inlay, or disabled, as listed in Section 1.3.
 
 **Technical implementation:**
 
@@ -440,7 +440,7 @@ const defaultConfiguration: RingConfiguration = {
 
 The state manager should expose actions for updating individual configuration properties.
 
-Switching model must apply that model's default finishes and reset any option the new model does not support (for example, clear `inlay` and move engraving from `face` to `band` when switching to UN-0087).
+Switching model must apply that model's default finishes and reset any option the new model does not support (for example, clear `inlay` when switching to a model without one).
 
 Any state update that affects the ring should trigger the corresponding 3D model update.
 

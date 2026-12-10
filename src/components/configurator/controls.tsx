@@ -58,7 +58,7 @@ export function ShapeIcon({ id, className }: { id: ModelId; className?: string }
   const shape = {
     "UN-0085": <path d="M9 4.5h6l3.5 3.5v8L15 19.5H9L5.5 16V8Z" {...common} />,
     "UN-0086": <><rect x="5" y="5" width="14" height="14" rx="2.5" {...common} /><circle cx="8" cy="8" r="1.2" fill="currentColor" /></>,
-    "UN-0087": <><circle cx="12" cy="12" r="8" {...common} /><path d="M12 5.5 L15.5 12 L12 18.5 L8.5 12 Z" {...common} /></>,
+    "UN-0087": <path d="M12 3.5 L20.5 12 L12 20.5 L3.5 12 Z" {...common} />,
     "UN-0088": <ellipse cx="12" cy="12" rx="7" ry="7.6" {...common} />,
     "UN-0089": <ellipse cx="12" cy="12" rx="6" ry="8" {...common} />,
     "UN-0090": <rect x="7.5" y="4" width="9" height="16" rx="1.5" {...common} />,

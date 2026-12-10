@@ -71,14 +71,17 @@ RINGS = {
     # and the corner cuts run on down them as facet lines. Polished all over.
     "UN-0085": dict(face=("oct", 7.4, 6.4, 1.7), H=11.5, W=9.9, n=2.4, band_w=12.2,
                     rb=0.35, dome=0.0, flare=0.05, taper_pow=1.0),
-    # Matched to the shop photo: a cushion-square face with crisp edges, flat
-    # flaring sides and one small diamond in a sunken square seat near a corner.
-    # The front and back bulge slightly below the face and curve down into the
-    # band (taper_pow < 1 with band_top past the face); the sides round off too.
-    "UN-0086": dict(face=("rbox", 9.2, 8.9, 2.5), H=12.4, W=10.8, n=2.1, band_w=7.4,
-                    band_top=9.4, taper_pow=0.6, rb=1.0, dome=0.3, flare=0.1,
-                    solo_stones=[(-6.6, 6.1, 0.8)], seat="square", face_area=0.5),
-    "UN-0087": dict(pyramid=True, band_w=12.0, taper_pow=1.0, rb=1.2, grid=0.075, tris=150000),
+    # The same shape as UN-0092, plus one small diamond in a sunken square seat
+    # near a front corner of the face (shop photo).
+    "UN-0086": dict(face=("rbox", 7.0, 8.6, 2.6), H=12.5, W=10.2, n=2.3,
+                    band_w=9.5, taper_pow=1.1, rb=0.9, dome=0.3, flare=0.09,
+                    solo_stones=[(-4.5, 6.0, 0.8)], seat="square", face_area=0.5),
+    # Matched to the shop photo: a flat square face turned 45 degrees, so its
+    # corners point along and across the finger, lofted down into the band so a
+    # flat facet falls from each edge and ridges run down from the corners.
+    "UN-0087": dict(face=("oct", 9.0, 9.0, 9.0 / math.sqrt(2)), H=12.6, W=10.6, n=2.6,
+                    band_w=8.0, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.12, face_area=0.45,
+                    facet_loft=True),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
     "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=12.7, W=11.3, head="ellipsoid", head_c=3.5,
                     band_w=5.8, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
@@ -93,10 +96,10 @@ RINGS = {
                     band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
     # Matched to the shop photo: a raised cushion plate (the engraving face) on a
     # wider deck, with a channel of five stones on the deck either side of it.
-    "UN-0091": dict(face=("rbox", 7.4, 7.9, 2.8), plate_r=0.7,
-                    deck=(10.0, 7.9, 2.4, 0.9), H=12.5, W=10.3, n=2.5,
-                    band_w=9.0, taper_pow=1.6, rb=0.7, dome=0.2, flare=0.05,
-                    channels=[-8.7, 8.7], stone_row=(5, 0.6, 1.72)),
+    "UN-0091": dict(face=("rbox", 7.6, 7.0, 2.8), plate_r=0.6,
+                    deck=(9.7, 7.0, 2.2, 0.8), H=11.9, W=10.8, n=2.0,
+                    band_w=12.4, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.1, deck_slope=0.32,
+                    channels=[-8.65, 8.65], stone_row=(5, 0.55, 1.6)),
     # Matched to the turntable video: a cushion rectangle, a little longer along
     # the finger, on a tapering band with sweeping shoulders. The dotted line on
     # the top rim in the video is the studio's LED strip reflecting, not stones,
@@ -106,17 +109,8 @@ RINGS = {
 }
 
 # Engraving zones per docs.md section 1.3.
-FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0088", "UN-0089", "UN-0090", "UN-0091", "UN-0092"}
+FACE_ENGRAVING = {"UN-0085", "UN-0086", "UN-0087", "UN-0088", "UN-0089", "UN-0090", "UN-0091", "UN-0092"}
 
-# UN-0087 (matched to the turntable video): a broad round dome with a second,
-# diamond-shaped dome rising out of it: four gently bulging faces meeting in
-# ridges along and across the finger. Where it leaves the round dome the crease
-# draws a diamond with inward-curving sides; along the finger its ridges run out
-# to the ring's edges.
-DOME_C, DOME_R = 5.0, (9.8, 10.0, 10.5)
-SPIRE = (10.4, 13.0, 11.6)      # the diamond dome's half-width across, along the finger, height
-PYR_APEX = DOME_C + SPIRE[2]
-DIAMOND = (7.0, 9.5, 0.8)      # the crease outline, for the face material split
 
 
 # ---------------------------------------------------------------- SDF helpers
@@ -187,30 +181,7 @@ def face2d(spec, x, z):
 
 
 def face_half(spec):
-    if spec.get("pyramid"):
-        return 8.0, 8.0
     return spec["face"][1], spec["face"][2]
-
-
-def spire(x, y, z):
-    """Approximate distance to the diamond dome: an ellipsoid whose horizontal
-    sections are diamonds, so its four faces bulge gently and meet in ridges."""
-    X, Z, R = SPIRE
-    g = np.abs(x) / X + np.abs(z) / Z
-    return (np.sqrt(g * g + ((y - DOME_C) / R) ** 2) - 1.0) * min(X, R) * 0.8
-
-
-def pyramid(x, y, z):
-    n = math.sqrt(2 * 0.45 * 0.45 + 1)
-    return np.maximum.reduce([(sx * 0.45 * x + y + sz * 0.45 * z - PYR_APEX) / n
-                              for sx in (-1, 1) for sz in (-1, 1)])
-
-
-def diamond2d(x, z):
-    """Approximate distance to a diamond with concave sides (a p-norm ball, p < 1)."""
-    a, b, p = DIAMOND
-    g = (np.abs(x / a) ** p + np.abs(z / b) ** p) ** (1 / p) - 1.0
-    return g * min(a, b) * 0.5
 
 
 def inlay_region(spec, x, z):
@@ -227,6 +198,14 @@ def channel_region(spec, xc, x, z):
     return np.maximum(rbox2(x - xc, z, 0.65, 50.0, 0.0), face2d(spec, x, z) + 0.7)
 
 
+def deck_top(spec, x):
+    """Height of the deck top at x: flat under the plate, then sloping down at
+    deck_slope (UN-0091: the stone strips are bevels falling away from the face)."""
+    H = deck_spec(spec)["H"]
+    k = spec.get("deck_slope", 0.0)
+    return H - k * np.maximum(np.abs(x) - spec["face"][1], 0.0)
+
+
 def deck_spec(spec):
     """For a ring with a raised plate (UN-0091): the ring as if it ended at the deck
     the plate sits on, so the body, shoulders and channels are built on the deck."""
@@ -237,7 +216,7 @@ def deck_spec(spec):
 
 
 def top_of(spec):
-    return PYR_APEX if spec.get("pyramid") else spec["H"]
+    return spec["H"]
 
 
 def wedge_half(spec, y):
@@ -247,7 +226,7 @@ def wedge_half(spec, y):
     full face length at the top to the band width at the bottom.
     """
     wb2 = spec.get("band_w", BAND_W) / 2
-    hz = DOME_R[2] if spec.get("pyramid") else spec.get("band_top", face_half(spec)[1])
+    hz = spec.get("band_top", face_half(spec)[1])
     t = np.clip((y + R_IN + T_BAND) / (top_of(spec) + R_IN + T_BAND), 0.0, 1.0)
     return wb2 + (hz - wb2) * t ** spec.get("taper_pow", 1.15)
 
@@ -275,7 +254,7 @@ def body_sdf(spec, x, y, z):
     rho = np.hypot(x, y)
     w = wedge_half(spec, y)
     outer = rho - (R_IN + T_BAND)
-    if not spec.get("pyramid") and spec.get("head") != "ellipsoid":
+    if spec.get("head") != "ellipsoid":
         c, rx, ry = head_profile(spec)
         outer = smin(superellipse(x, y - c, rx, ry, spec["n"]), outer, 1.5)
     rb = spec.get("rb", RB)
@@ -290,7 +269,10 @@ def loft_sdf(spec, x, y, z):
     to width, so a round face sweeps down into the band in one curve."""
     hx, hz = face_half(spec)
     sx = 1 + spec.get("flare", LOFT_FLARE) * np.maximum(spec["H"] - y, 0.0)
-    sz = wedge_half(spec, y) / hz
+    # A face set on its point (UN-0087) flares the same way along the finger, so
+    # its facets shape the head and the side taper trims the band; otherwise the
+    # outline follows the side taper.
+    sz = sx if spec.get("facet_loft") else wedge_half(spec, y) / hz
     return face2d(spec, x / sx, z / sz) * np.minimum(sx, sz)
 
 
@@ -320,27 +302,24 @@ def metal_sdf(spec, x, y, z):
     larger comfort radius RC."""
     rho = np.hypot(x, y)
     band = body_sdf(spec, x, y, z) + RO
-    if spec.get("pyramid"):
-        rx, ry, rz = DOME_R
-        body = smin(band, ellipsoid(x, y - DOME_C, z, rx - RO, ry - RO, rz - RO), 2.5)
-        # The diamond dome, trimmed by the ring's side taper; a small fillet keeps
-        # the crease where it meets the round dome crisp but clean.
-        tip = rmax(spire(x, y, z) + RO, np.abs(z) - (wedge_half(spec, y) - RO))
-        d = smin(body, np.maximum(tip, DOME_C - y), 0.3) - RO
-    elif spec.get("head") == "ellipsoid":
+    if spec.get("head") == "ellipsoid":
         H, ro = spec["H"], spec.get("ro", RO)
         d = rmax(ellipsoid_head_sdf(spec, x, y, z) + ro, y - (H - ro)) - ro
     else:
         base = deck_spec(spec)
         H = base["H"]
         band = body_sdf(base, x, y, z) + RO
-        d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), y - (H - RO))
+        top = y - (H - RO)
+        if spec.get("deck_slope"):
+            k = spec["deck_slope"]
+            top = np.maximum(top, (top + k * (np.abs(x) - spec["face"][1])) / math.sqrt(1 + k * k))
+        d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), top)
         # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
         if "inlay" in spec:
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
             d = rmax(d, RO - groove)
         for xc in spec.get("channels", []):
-            ch = np.maximum(channel_region(spec, xc, x, z), (H - 0.55) - y)
+            ch = np.maximum(channel_region(spec, xc, x, z), (deck_top(spec, x) - 0.55) - y)
             d = rmax(d, RO - ch)
         for cx, cz, r in spec.get("solo_stones", []):
             if spec.get("seat") == "square":
@@ -368,11 +347,6 @@ def inlay_sdf(spec, x, y, z):
 
 
 def face_dist(spec, p):
-    if spec.get("pyramid"):
-        # Every surface point well inside the diamond footprint, above the finger
-        # hole, is on the raised diamond.
-        inside = (diamond2d(p[:, 0], p[:, 2]) < -0.05) & (p[:, 1] > DOME_C + 6)
-        return np.where(inside, 0.0, 1.0)
     return p[:, 1] - spec["H"]
 
 
@@ -487,9 +461,17 @@ def stones_mesh(spec):
     if not placed:
         return None
     all_tris = []
+    k = spec.get("deck_slope", 0.0)
     for cx, cz, r in placed:
         tris, ch = brilliant(r)
-        all_tris.append(tris + np.array([cx, H - 0.1 - ch, cz]))
+        y0 = (deck_top(spec, np.array(cx)) if "deck" in spec else H) - 0.1 - ch
+        if k:
+            # Tilt the stone to lie in the sloping strip.
+            a = -math.copysign(math.atan(k), cx)
+            c, s_ = math.cos(a), math.sin(a)
+            rot = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]])
+            tris = (tris.reshape(-1, 3) @ rot.T).reshape(tris.shape)
+        all_tris.append(tris + np.array([cx, float(y0), cz]))
     tris = np.concatenate(all_tris)
     p = tris.reshape(-1, 3)
     nrm = np.repeat(tri_normals(p, np.arange(len(p)).reshape(-1, 3)), 3, axis=0)
@@ -640,11 +622,8 @@ class GLB:
 
 def bounds(spec):
     rb = R_IN + T_BAND
-    if spec.get("pyramid"):
-        hx, hz = DOME_R[0], DOME_R[2]
-    else:
-        hx, hz = face_half(deck_spec(spec))
-        hx = max(hx, spec["W"])
+    hx, hz = face_half(deck_spec(spec))
+    hx = max(hx, spec["W"])
     top = top_of(spec)
     x = max(rb, hx) + 0.8
     z = max(hz, spec.get("band_w", BAND_W) / 2) + 0.8
