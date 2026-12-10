@@ -69,7 +69,7 @@ RINGS = {
     # Matched to the shop photo (ab4766): an octagonal face, a rectangle with its
     # corners cut off, lofted down into the band so the shoulders are flat facets
     # and the corner cuts run on down them as facet lines. Polished all over.
-    "UN-0085": dict(face=("oct", 7.4, 6.4, 1.7), H=12.3, W=9.9, n=2.4, band_w=12.2,
+    "UN-0085": dict(face=("oct", 7.4, 6.4, 1.7), H=11.5, W=9.9, n=2.4, band_w=12.2,
                     rb=0.35, dome=0.0, flare=0.05, taper_pow=1.0),
     # Matched to the shop photo: a cushion-square face with crisp edges, flat
     # flaring sides and one small diamond in a sunken square seat near a corner.
