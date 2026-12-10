@@ -426,7 +426,7 @@ const defaultConfiguration: RingConfiguration = {
   },
   inlay: null,
   stone: null,
-  size: "8",
+  size: "58",
   engraving: {
     enabled: false,
     zone: "face",

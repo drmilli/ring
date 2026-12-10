@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  COATINGS, ENGRAVING_FONTS, ENGRAVING_LIMITS, INLAYS, MODEL_IDS, MODELS, SIZES, STONES,
+  COATINGS, DEFAULT_SIZE, ENGRAVING_FONTS, ENGRAVING_LIMITS, INLAYS, MODEL_IDS, MODELS, SIZES, STONES, sizeFromUs,
   type EngravingZone, type ModelId,
 } from "@/data/catalog";
 
@@ -56,7 +56,7 @@ export function defaultsFor(modelId: ModelId, from?: RingConfiguration): RingCon
     finish: { ...m.defaultFinish },
     inlayId: m.hasInlay ? INLAYS[0].id : null,
     stoneId: m.hasStones ? STONES[0].id : null,
-    size: from?.size ?? 8,
+    size: from?.size ?? DEFAULT_SIZE,
     engraving: {
       face: m.engravingZones.includes("face")
         ? from?.engraving.face ?? { text: "", font: "serif", image: null }
@@ -92,6 +92,8 @@ export function decodeConfiguration(code: string): RingConfiguration | null {
       const { inner, ...rest } = data.engraving;
       data.engraving = { ...rest, band: { ...inner, text: String(inner?.text ?? "").slice(0, ENGRAVING_LIMITS.band) } };
     }
+    // Designs saved before the switch to German sizes stored a US size (5 to 13).
+    if (typeof data?.size === "number" && data.size < SIZES[0]) data.size = sizeFromUs(data.size);
     // Models can lose an option as the catalogue is corrected (UN-0089 turned out
     // to have no inlay): drop such options instead of rejecting the whole design.
     const model = MODELS[data?.modelId as ModelId];

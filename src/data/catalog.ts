@@ -132,6 +132,13 @@ export const DEMO_ENGRAVING_PRICE = 25;
 /** Shopify product handle for the engraving service, added as its own cart line. */
 export const ENGRAVING_HANDLE = "engraving";
 
-// US ring sizes. Shopify "Size" option values use the same numbers ("8", "8.5").
-export const SIZES = Array.from({ length: 17 }, (_, i) => 5 + i * 0.5);
-export const innerDiameterMm = (usSize: number) => 11.63 + 0.8128 * usSize;
+// German ring sizes, as in the shop: 48 to 90 in steps of 2. The size is the
+// inner circumference in mm. Shopify "Size" option values use the same numbers.
+export const SIZES = Array.from({ length: 22 }, (_, i) => 48 + i * 2);
+export const DEFAULT_SIZE = 58;
+export const innerDiameterMm = (size: number) => size / Math.PI;
+/** Nearest offered size for a US size (designs saved before the switch). */
+export const sizeFromUs = (us: number) => {
+  const circumference = Math.PI * (11.63 + 0.8128 * us);
+  return SIZES.reduce((best, s) => (Math.abs(s - circumference) < Math.abs(best - circumference) ? s : best));
+};

@@ -38,7 +38,7 @@ Without Shopify credentials the site runs in **demo mode**: prices come from
 | Option | Values (exactly as written) |
 |---|---|
 | `Coating` | `24K Gold`, `18K Gold`, `14K Gold`, `9K Gold`, `18K Rose Gold`, `Palladium`, `Black Ruthenium` |
-| `Size` | `5`, `5.5`, `6` … `13` (US sizes) |
+| `Size` | `48`, `50`, `52` … `90` (German sizes: inner circumference in mm) |
 
 Each Coating × Size variant carries its own price. The configurator shows the
 lowest available price for each coating, and coatings with no available variant

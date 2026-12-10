@@ -201,25 +201,30 @@ export function SizePanel() {
   const i = SIZES.indexOf(size);
   const t = i / (SIZES.length - 1);
   return (
-    <Card title={`Ring size (US ${size})`} aside={<a href="#" className="inline-flex items-center gap-1 hover:text-ink">Size guide <ArrowUpRight className="size-3.5" /></a>}>
+    <Card title={`Ring size ${size}`} aside={<a href="#" className="inline-flex items-center gap-1 hover:text-ink">Size guide <ArrowUpRight className="size-3.5" /></a>}>
       <div className="relative h-11 overflow-hidden rounded-full border border-line">
         <div className="rings-pattern absolute inset-0 opacity-60" />
         <div className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `calc(${t} * (100% - 44px) + 44px)` }} />
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white">US {SIZES[0]}</span>
-        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-neutral-600">US {SIZES.at(-1)}</span>
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white">{SIZES[0]}</span>
+        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-neutral-600">{SIZES.at(-1)}</span>
         <span className="pointer-events-none absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-accent text-xs font-semibold"
           style={{ left: `calc(${t} * (100% - 44px) + 6px)` }}>
           {size}
         </span>
-        <input type="range" min={0} max={SIZES.length - 1} step={1} value={i} aria-label="Ring size (US)"
+        <input type="range" min={0} max={SIZES.length - 1} step={1} value={i} aria-label="Ring size"
           onChange={e => setSize(SIZES[Number(e.target.value)])}
           className="absolute inset-0 cursor-pointer opacity-0" />
       </div>
-      <div className="mt-2 flex justify-between px-1 text-xs text-muted">
-        {[6, 8, 10, 12].map(s => <span key={s}>US {s}</span>)}
+      {/* Ticks sit under the matching slider positions (the knob's centre). */}
+      <div className="relative mt-2 h-4 text-xs text-muted">
+        {[50, 60, 70, 80].map(s => (
+          <span key={s} className="absolute -translate-x-1/2"
+            style={{ left: `calc(${SIZES.indexOf(s) / (SIZES.length - 1)} * (100% - 44px) + 22px)` }}>{s}</span>
+        ))}
       </div>
       <p className="mt-4 text-sm text-neutral-600">
-        Inner diameter <strong className="font-medium text-ink">{innerDiameterMm(size).toFixed(1)} mm</strong>
+        Inner circumference <strong className="font-medium text-ink">{size} mm</strong>
+        {" · "}inner diameter <strong className="font-medium text-ink">{innerDiameterMm(size).toFixed(1)} mm</strong>
       </p>
     </Card>
   );

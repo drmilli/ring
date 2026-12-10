@@ -38,7 +38,7 @@ function attributesFor(c: RingConfiguration, origin: string) {
     { key: "Coating", value: coatingById(c.coatingId).label },
     { key: "Face finish", value: finishById(c.finish.face).label },
     { key: "Band finish", value: finishById(c.finish.shank).label },
-    { key: "Size (US)", value: String(c.size) },
+    { key: "Size", value: String(c.size) },
   ];
   if (c.inlayId) attrs.push({ key: "Inlay", value: INLAYS.find(i => i.id === c.inlayId)!.label });
   if (c.stoneId) attrs.push({ key: "Stones", value: STONES.find(s => s.id === c.stoneId)!.label });
