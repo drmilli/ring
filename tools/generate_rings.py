@@ -69,8 +69,13 @@ RINGS = {
     # Matched to the shop photo (ab4766): an octagonal face, a rectangle with its
     # corners cut off, lofted down into the band so the shoulders are flat facets
     # and the corner cuts run on down them as facet lines. Polished all over.
-    "UN-0085": dict(face=("oct", 7.4, 6.4, 1.7), H=11.5, W=9.9, n=2.4, band_w=12.2,
-                    rb=0.35, dome=0.0, flare=0.05, taper_pow=1.0),
+    # Client's drawing: octagon face 16.5 mm across x 14.5 mm along the finger, 10.5 mm
+    # flat edges with 3 mm corner cuts; the band narrows on inward-curving sides from
+    # 13 mm under the head to 7 mm at the bottom, with a 2.5 mm matte stripe down the
+    # middle and polished either side.
+    "UN-0085": dict(face=("oct", 8.4, 7.4, 3.12 / math.sqrt(2)), H=11.5, W=10.6, n=2.4,
+                    band_w=7.0, band_top=7.4, taper_pow=2.0, rb=0.35, dome=0.0, flare=0.05,
+                    stripe=1.25),
     # The same shape as UN-0092, plus one small diamond in a sunken square seat
     # near a front corner of the face (shop photo).
     "UN-0086": dict(face=("rbox", 7.0, 8.6, 2.6), H=12.5, W=10.2, n=2.3,
@@ -408,6 +413,37 @@ def submesh(p, n, f, mask):
     return p[used], n[used], inv.reshape(-1, 3)
 
 
+def split_at_z(p, n, f, z0):
+    """Cut every triangle that crosses the plane z = z0, so that no triangle spans it.
+
+    New vertices on the cut get interpolated positions and normals. Used to give a
+    finish stripe straight edges instead of following the mesh's triangle edges.
+    """
+    p, n = list(p), list(n)
+    out = []
+    for tri in f:
+        side = [p[i][2] >= z0 for i in tri]
+        if all(side) or not any(side):
+            out.append(tri)
+            continue
+        poly_a, poly_b = [], []
+        for k in range(3):
+            i, j = tri[k], tri[(k + 1) % 3]
+            (poly_a if side[k] else poly_b).append(i)
+            if side[k] != side[(k + 1) % 3]:
+                t = (z0 - p[i][2]) / (p[j][2] - p[i][2])
+                v = p[i] + t * (p[j] - p[i])
+                nv = n[i] + t * (n[j] - n[i])
+                p.append(v)
+                n.append(nv / max(np.linalg.norm(nv), 1e-12))
+                poly_a.append(len(p) - 1)
+                poly_b.append(len(p) - 1)
+        for poly in (poly_a, poly_b):
+            for k in range(1, len(poly) - 1):
+                out.append([poly[0], poly[k], poly[k + 1]])
+    return np.array(p), np.array(n), np.array(out, dtype=f.dtype)
+
+
 def orient_to(p, f, want):
     """Flip triangles whose geometric normal disagrees with the wanted direction."""
     bad = np.sum(tri_normals(p, f) * want, axis=1) < 0
@@ -641,6 +677,22 @@ def build(model):
     children = []
     sp, sn, sf = submesh(p, n, f, ~face_mask)
     children.append(glb.mesh_node("Shank", sp, sn, sf, cylindrical_uv(sp), mat[finish["shank"]]))
+    if "stripe" in spec:
+        # A matte stripe round the outside of the shank, centred on the band. Cut the
+        # mesh along its edges first so they are straight.
+        keep = f[~face_mask]
+        hw = spec["stripe"]
+        sp0, sn0, sf0 = submesh(p, n, keep, np.ones(len(keep), bool))
+        for z0 in (hw, -hw):
+            sp0, sn0, sf0 = split_at_z(sp0, sn0, sf0, z0)
+        cen = sp0[sf0].mean(axis=1)
+        cn = sn0[sf0].mean(axis=1)
+        rad = cen[:, :2] / np.maximum(np.linalg.norm(cen[:, :2], axis=1, keepdims=True), 1e-9)
+        stripe_mask = (np.abs(cen[:, 2]) < hw) & ((cn[:, :2] * rad).sum(axis=1) > 0.3)
+        sp, sn, sf = submesh(sp0, sn0, sf0, ~stripe_mask)
+        children[-1] = glb.mesh_node("Shank", sp, sn, sf, cylindrical_uv(sp), mat[finish["shank"]])
+        tp, tn, tf = submesh(sp0, sn0, sf0, stripe_mask)
+        children.append(glb.mesh_node("Shank_Stripe", tp, tn, tf, cylindrical_uv(tp), "Metal_Brushed"))
     fp, fnrm, ff = submesh(p, n, f, face_mask)
     children.append(glb.mesh_node("Face", fp, fnrm, ff, planar_uv(fp, hx, hz), mat[finish["face"]]))
 

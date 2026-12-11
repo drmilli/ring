@@ -32,6 +32,8 @@ function useMaterials() {
     return {
       face: metal(),
       shank: metal(),
+      // A design stripe on some bands (UN-0085): always matte, in the chosen metal.
+      stripe: metal(),
       // Polished onyx: a black base with a clear, slightly subdued reflection so it
       // stays black against the bright studio.
       inlay: new THREE.MeshPhysicalMaterial({
@@ -111,6 +113,7 @@ export function RingModel() {
       switch (o.name) {
         case "Face": o.material = mats.face; break;
         case "Shank": o.material = mats.shank; break;
+        case "Shank_Stripe": o.material = mats.stripe; break;
         case "Inlay": o.material = mats.inlay; break;
         case "Stones": o.material = mats.stone; break;
         case "EngravingArea_Face": o.material = mats.engraving.face; areas.face = o; break;
@@ -123,9 +126,10 @@ export function RingModel() {
   const coating = coatingById(config.coatingId);
   const dark = coating.family === "ruthenium";
   useEffect(() => {
-    for (const m of [mats.face, mats.shank]) m.color.set(coating.pbr);
+    for (const m of [mats.face, mats.shank, mats.stripe]) m.color.set(coating.pbr);
     applyFinish(mats.face, config.finish.face, dark);
     applyFinish(mats.shank, config.finish.shank, dark);
+    applyFinish(mats.stripe, "matte", dark);
     invalidate();
   }, [mats, coating.pbr, config.finish.face, config.finish.shank, dark, invalidate]);
 
