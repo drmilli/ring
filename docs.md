@@ -53,7 +53,7 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 |---|---|---|---|---|---|
 | UN-0085 | Octagon, 16.5 mm across × 14.5 mm along the finger, 10.5 mm flat edges with 3 mm corner cuts (client drawing); flat; band narrows on inward-curving sides from about 13 mm under the head to 7 mm at the bottom | Polished, with a fixed 2.5 mm matte stripe down the middle of the band | — | — | Face, band |
 | UN-0086 | Same shape as UN-0092: cushion rectangle (about 14 × 17.2 mm), flat; tapering band | Polished | — | 1 small diamond in a sunken square seat near a face corner | Face, band |
-| UN-0087 | Flat square face set on its point (turned 45°, about 12.7 mm a side), with a flat triangular facet falling from each edge into the band | Polished | — | — | Face, band |
+| UN-0087 | Flat rhombus face ("Raute", client drawing), 23 mm along the finger × 18 mm across, with a flat facet falling from each edge; band narrows on inward-curving sides from about 24 mm under the head to 6.5 mm at the bottom | Polished | — | — | Face, band |
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
 | UN-0089 | Long oval (about 14.8 × 17.9 mm), flat; egg-shaped head | Polished | — (the stripe in the video is a reflection; the shop photos show a plain face) | — | Face, band |
 | UN-0090 | Long rectangle (about 13.4 × 17.8 mm), flat, running along the finger; very wide band tapering straight back | Polished | — (the stripe in the video is a reflection; the face is plain) | — | Face, band |

@@ -81,12 +81,12 @@ RINGS = {
     "UN-0086": dict(face=("rbox", 7.0, 8.6, 2.6), H=12.5, W=10.2, n=2.3,
                     band_w=9.5, taper_pow=1.1, rb=0.9, dome=0.3, flare=0.09,
                     solo_stones=[(-4.5, 6.0, 0.8)], seat="square", face_area=0.5),
-    # Matched to the shop photo: a flat square face turned 45 degrees, so its
-    # corners point along and across the finger, lofted down into the band so a
-    # flat facet falls from each edge and ridges run down from the corners.
-    "UN-0087": dict(face=("oct", 9.0, 9.0, 9.0 / math.sqrt(2)), H=12.6, W=10.6, n=2.6,
-                    band_w=8.0, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.12, face_area=0.45,
-                    facet_loft=True),
+    # Client's drawing ("Raute"): a flat rhombus face, 23 mm along the finger by 18 mm
+    # across, lofted down so a flat facet falls from each edge; the band narrows on
+    # inward-curving sides from about 24 mm under the head to 6.5 mm at the bottom.
+    "UN-0087": dict(face=("rhomb", 9.17, 11.76, 0.35), H=12.6, W=10.6, n=2.6,
+                    band_w=6.5, band_top=12.0, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.12,
+                    face_area=0.45, facet_loft=True),
     # Matched to the shop photos: an upright oval face on a smooth, egg-shaped head.
     "UN-0088": dict(face=("ellipse", 8.7, 9.35), H=12.7, W=11.3, head="ellipsoid", head_c=3.5,
                     band_w=5.8, band_top=9.85, taper_pow=2.0, ro=0.4, head_cut=-8.0, blend=3.5),
@@ -179,10 +179,23 @@ def oct2(x, z, hx, hz, c):
     return d - r
 
 
+def rhomb2(x, z, hx, hz, r):
+    """Rhombus with half-diagonals hx (across) and hz (along the finger), tips rounded
+    by r while keeping the overall size. Exact distance (after Inigo Quilez)."""
+    L = math.hypot(hx, hz)
+    bx, bz = hx - r * L / hz, hz - r * L / hx
+    ax, az = np.abs(x), np.abs(z)
+    h = np.clip(((bx - 2 * ax) * bx - (bz - 2 * az) * bz) / (bx * bx + bz * bz), -1.0, 1.0)
+    d = np.hypot(ax - 0.5 * bx * (1 - h), az - 0.5 * bz * (1 + h))
+    return d * np.sign(ax * bz + az * bx - bx * bz) - r
+
+
 def face2d(spec, x, z):
     kind, *p = spec["face"]
     if kind == "oct":
         return oct2(x, z, *p)
+    if kind == "rhomb":
+        return rhomb2(x, z, *p)
     return rbox2(x, z, *p) if kind == "rbox" else ellipse2(x, z, *p)
 
 

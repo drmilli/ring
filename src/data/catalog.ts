@@ -48,7 +48,7 @@ const model = (
 export const MODELS: Record<ModelId, RingModel> = {
   "UN-0085": model("UN-0085", "Octagonal face", 119),
   "UN-0086": model("UN-0086", "Square face, corner stone", 139, { hasStones: true }),
-  "UN-0087": model("UN-0087", "Square face on point, faceted", 249),
+  "UN-0087": model("UN-0087", "Rhombus face, faceted", 249),
   "UN-0088": model("UN-0088", "Oval face", 119),
   "UN-0089": model("UN-0089", "Long oval face", 119),
   "UN-0090": model("UN-0090", "Long face, wide band", 119),
