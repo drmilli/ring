@@ -57,7 +57,7 @@ The collection is defined by eight turntable reference videos (2160×2160, 16 s,
 | UN-0088 | Oval (about 15.5 × 17 mm), flat; egg-shaped head | Polished | — | — | Face, band |
 | UN-0089 | Long oval (about 14.8 × 17.9 mm), flat; egg-shaped head | Polished | — (the stripe in the video is a reflection; the shop photos show a plain face) | — | Face, band |
 | UN-0090 | Long rectangle (about 13.4 × 17.8 mm), flat, running along the finger; very wide band tapering straight back | Polished | — (the stripe in the video is a reflection; the face is plain) | — | Face, band |
-| UN-0091 | Flat cushion face (about 15.2 across × 14 mm along the finger) with bevels falling away on every side, no step; low head on a wide, barely tapering band | Polished | — (the shop photos show no inlay) | Two channels of five stones set in the side bevels | Face, band |
+| UN-0091 | Flat cushion face 11 × 11 mm ("CZ", client drawing) with bevels falling away on every side; head 12.5 mm along the finger; band narrows on inward-curving sides to 6 mm at the bottom | Polished | — | A row of five stones in each side bevel | Face, band |
 | UN-0092 | Cushion rectangle (about 14 × 17.2 mm), flat, slightly longer along the finger; tapering band | Polished | — | — (the dotted line in the video is the studio light strip reflecting on the rim) | Face, band |
 
 Notes:

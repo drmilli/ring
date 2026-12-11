@@ -99,13 +99,13 @@ RINGS = {
     # stripe in the video is a studio reflection; the face is plain.
     "UN-0090": dict(face=("rbox", 6.7, 8.9, 1.2), H=12.7, W=10.6, n=2.3,
                     band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
-    # Matched to the shop photos: a flat cushion face with bevels falling away on
-    # every side (no step), a channel of five stones in each side bevel, a low
-    # head and a wide band.
-    "UN-0091": dict(face=("rbox", 7.6, 7.0, 2.8), deck=(9.7, 8.0, 2.4), bevel=0.32,
-                    H=11.9, W=10.8, n=2.0,
-                    band_w=12.4, taper_pow=1.0, rb=0.8, dome=0.2, flare=0.1,
-                    channels=[-8.65, 8.65], stone_row=(5, 0.55, 1.6)),
+    # Client's drawing ("CZ"): a flat 11 x 11 mm cushion face with bevels falling
+    # away on every side, a row of five stones in each side bevel; the head is
+    # 12.5 mm along the finger and the band narrows on inward-curving sides to 6 mm.
+    "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(9.4, 6.45, 1.8), bevel=0.32,
+                    H=11.9, W=9.8, n=2.0,
+                    band_w=6.15, band_top=6.45, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.1,
+                    channels=[-7.65, 7.65], stone_row=(5, 0.6, 2.1)),
     # Matched to the turntable video: a cushion rectangle, a little longer along
     # the finger, on a tapering band with sweeping shoulders. The dotted line on
     # the top rim in the video is the studio's LED strip reflecting, not stones,
