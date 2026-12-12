@@ -104,7 +104,7 @@ RINGS = {
     # row of five stones that face outwards; the head is 12.5 mm along the finger
     # and the band narrows on inward-curving sides to 6 mm.
     "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(9.0, 6.45, 1.8), bevel=0.32,
-                    side_facet=(5.9, 1.2), H=11.9, W=9.8, n=2.0,
+                    side_facet=(5.9, 1.2), H=11.9, W=10.6, n=2.0,
                     band_w=6.15, band_top=6.45, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.1,
                     stone_row=(5, 0.6, 2.1), stone_slope=1.25),
     # Matched to the turntable video: a cushion rectangle, a little longer along
