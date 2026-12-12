@@ -100,13 +100,14 @@ RINGS = {
     "UN-0090": dict(face=("rbox", 6.7, 8.9, 1.2), H=12.7, W=10.6, n=2.3,
                     band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
     # Client's drawing ("CZ") and shop photo: a flat 11 x 11 mm cushion face with
-    # gentle bevels front and back, and a steep facet down each side holding a
-    # row of five stones that face outwards; the head is 12.5 mm along the finger
-    # and the band narrows on inward-curving sides to 6 mm.
-    "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(9.0, 6.45, 1.8), bevel=0.32,
-                    side_facet=(5.9, 1.2), H=11.9, W=10.6, n=2.0,
-                    band_w=6.15, band_top=6.45, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.1,
-                    stone_row=(5, 0.6, 2.1), stone_slope=1.25),
+    # gentle bevels front and back; each side falls from the face edge in one
+    # smooth outward curve down to the band, with a row of five stones set in it
+    # facing outwards. The head is 12.5 mm along the finger and the band narrows
+    # on inward-curving sides to 6 mm.
+    "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(6.1, 6.45, 1.8), bevel=0.32,
+                    H=11.9, W=11.0, n=2.0,
+                    band_w=6.15, band_top=6.45, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.6,
+                    stone_row=(5, 0.6, 2.1), stone_drop=1.5),
     # Matched to the turntable video: a cushion rectangle, a little longer along
     # the finger, on a tapering band with sweeping shoulders. The dotted line on
     # the top rim in the video is the studio's LED strip reflecting, not stones,
@@ -226,17 +227,29 @@ def deck_top(spec, x, z):
     return H - k * np.maximum(face2d(spec, x, z), 0.0)
 
 
-def facet_frame(spec, side):
-    """The steep side facet (UN-0091) on side +1 / -1: the point on its surface
-    where the stone row runs, its outward normal and its downhill tangent, in (x, y)."""
-    x0, k = spec["side_facet"]
-    H = deck_spec(spec)["H"]
-    L = math.hypot(1.0, k)
-    s_c = spec["stone_slope"]
-    px, py = side * (x0 + s_c / L), H - k * s_c / L
-    n = (side * k / L, 1.0 / L)
-    t = (side * 1.0 / L, -k / L)
-    return (px, py), n, t
+_SIDE_FRAMES = {}
+
+
+def side_frame(spec, side):
+    """UN-0091: the point on the curved side of the head where the stone row runs
+    (`stone_drop` mm below the face, across the middle of the head), with the
+    surface's outward normal and downhill tangent there, in (x, y)."""
+    key = (repr(sorted(spec.items())), side)
+    if key not in _SIDE_FRAMES:
+        plain = {k: v for k, v in spec.items() if k not in ("stone_row", "stone_drop")}
+        f = lambda x, y: float(metal_sdf(plain, np.array([x]), np.array([y]), np.array([0.0]))[0])
+        y = spec["H"] - spec["stone_drop"]
+        lo, hi = 0.0, 20.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if f(mid, y) < 0 else (lo, mid)
+        x, e = lo, 1e-3
+        gx = (f(x + e, y) - f(x - e, y)) / (2 * e)
+        gy = (f(x, y + e) - f(x, y - e)) / (2 * e)
+        L = math.hypot(gx, gy)
+        nx, ny = gx / L, gy / L
+        _SIDE_FRAMES[key] = ((side * x, y), (side * nx, ny), (side * ny, -nx))
+    return _SIDE_FRAMES[key]
 
 
 def deck_spec(spec):
@@ -348,20 +361,16 @@ def metal_sdf(spec, x, y, z):
             # Flat face, then bevels falling away on every side: no step.
             k = spec["bevel"]
             top = rmax(top, (top + k * face2d(spec, x, z)) / math.sqrt(1 + k * k))
-        if "side_facet" in spec:
-            # Steep flat facets down each side of the face, holding the stones.
-            x0, ks = spec["side_facet"]
-            top = rmax(top, (y - (H - RO) + ks * (np.abs(x) - x0)) / math.hypot(1.0, ks))
         d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), top)
         # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
         if "inlay" in spec:
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
             d = rmax(d, RO - groove)
-        if "side_facet" in spec and "stone_row" in spec:
-            # A slot in each side facet, its floor parallel to the facet.
+        if "stone_drop" in spec:
+            # A slot in each curved side, its floor parallel to the surface.
             count, r, pitch = spec["stone_row"]
             for side in (1, -1):
-                (px, py), (nx, ny), (tx, ty) = facet_frame(spec, side)
+                (px, py), (nx, ny), (tx, ty) = side_frame(spec, side)
                 u = (x - px) * tx + (y - py) * ty
                 depth = (x - px) * nx + (y - py) * ny
                 slot = rbox2(u, z, r + 0.08, (count - 1) * pitch / 2 + r + 0.25, r * 0.6)
@@ -537,9 +546,9 @@ def stones_mesh(spec):
     k = spec.get("bevel", 0.0)
     for cx, cz, r in placed:
         tris, ch = brilliant(r)
-        if "side_facet" in spec and "stone_row" in spec:
-            # Lying in the side facet, the table facing outwards along its normal.
-            (px, py), (nx, ny), _ = facet_frame(spec, cx)
+        if "stone_drop" in spec:
+            # Lying in the curved side, the table facing outwards along its normal.
+            (px, py), (nx, ny), _ = side_frame(spec, cx)
             a = -math.copysign(math.atan2(abs(nx), ny), cx)
             c, s_ = math.cos(a), math.sin(a)
             rot = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]])
