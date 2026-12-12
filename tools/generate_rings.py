@@ -225,6 +225,14 @@ def deck_top(spec, x, z):
     return H - k * np.maximum(face2d(spec, x, z), 0.0)
 
 
+def deck_seat(spec, xc, z):
+    """Height of the flat seat for a stone channel at x = xc: the bevel's height
+    at the channel's outer edge, so upright stones never stand proud of it."""
+    r = spec["stone_row"][1]
+    x_out = np.full_like(np.asarray(z, dtype=float), xc + math.copysign(r + 0.08, xc))
+    return deck_top(spec, x_out, np.asarray(z, dtype=float))
+
+
 def deck_spec(spec):
     """For a ring whose top outline is wider than its face (UN-0091): the ring as
     if its face were that outline, so the body, shoulders and channels are built
@@ -340,7 +348,10 @@ def metal_sdf(spec, x, y, z):
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
             d = rmax(d, RO - groove)
         for xc in spec.get("channels", []):
-            ch = np.maximum(channel_region(spec, xc, x, z), (deck_top(spec, x, z) - 0.55) - y)
+            # A flat-bottomed seat, level with the outer edge of the stones, so
+            # the stones sit upright with their tables facing up.
+            seat = deck_seat(spec, xc, z) if "stone_row" in spec else deck_top(spec, x, z)
+            ch = np.maximum(channel_region(spec, xc, x, z), (seat - 0.55) - y)
             d = rmax(d, RO - ch)
         for cx, cz, r in spec.get("solo_stones", []):
             if spec.get("seat") == "square":
@@ -509,13 +520,12 @@ def stones_mesh(spec):
     k = spec.get("bevel", 0.0)
     for cx, cz, r in placed:
         tris, ch = brilliant(r)
-        y0 = (deck_top(spec, np.array(cx), np.array(cz)) if "deck" in spec else H) - 0.1 - ch
-        if k:
-            # Tilt the stone to lie in the sloping strip.
-            a = -math.copysign(math.atan(k), cx)
-            c, s_ = math.cos(a), math.sin(a)
-            rot = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]])
-            tris = (tris.reshape(-1, 3) @ rot.T).reshape(tris.shape)
+        if "deck" in spec:
+            top = deck_seat(spec, cx, np.array(cz)) if "stone_row" in spec else deck_top(spec, np.array(cx), np.array(cz))
+        else:
+            top = H
+        # Upright: the table faces straight up, just below the outer edge of the seat.
+        y0 = top - 0.1 - ch
         all_tris.append(tris + np.array([cx, float(y0), cz]))
     tris = np.concatenate(all_tris)
     p = tris.reshape(-1, 3)
