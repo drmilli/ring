@@ -99,13 +99,14 @@ RINGS = {
     # stripe in the video is a studio reflection; the face is plain.
     "UN-0090": dict(face=("rbox", 6.7, 8.9, 1.2), H=12.7, W=10.6, n=2.3,
                     band_w=13.0, taper_pow=1.0, rb=0.9, dome=0.3, flare=0.1),
-    # Client's drawing ("CZ"): a flat 11 x 11 mm cushion face with bevels falling
-    # away on every side, a row of five stones in each side bevel; the head is
-    # 12.5 mm along the finger and the band narrows on inward-curving sides to 6 mm.
-    "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(9.4, 6.45, 1.8), bevel=0.32,
-                    H=11.9, W=9.8, n=2.0,
+    # Client's drawing ("CZ") and shop photo: a flat 11 x 11 mm cushion face with
+    # gentle bevels front and back, and a steep facet down each side holding a
+    # row of five stones that face outwards; the head is 12.5 mm along the finger
+    # and the band narrows on inward-curving sides to 6 mm.
+    "UN-0091": dict(face=("rbox", 5.9, 5.9, 1.8), deck=(9.0, 6.45, 1.8), bevel=0.32,
+                    side_facet=(5.9, 1.2), H=11.9, W=9.8, n=2.0,
                     band_w=6.15, band_top=6.45, taper_pow=2.0, rb=0.8, dome=0.2, flare=0.1,
-                    channels=[-7.65, 7.65], stone_row=(5, 0.6, 2.1)),
+                    stone_row=(5, 0.6, 2.1), stone_slope=1.25),
     # Matched to the turntable video: a cushion rectangle, a little longer along
     # the finger, on a tapering band with sweeping shoulders. The dotted line on
     # the top rim in the video is the studio's LED strip reflecting, not stones,
@@ -225,12 +226,17 @@ def deck_top(spec, x, z):
     return H - k * np.maximum(face2d(spec, x, z), 0.0)
 
 
-def deck_seat(spec, xc, z):
-    """Height of the flat seat for a stone channel at x = xc: the bevel's height
-    at the channel's outer edge, so upright stones never stand proud of it."""
-    r = spec["stone_row"][1]
-    x_out = np.full_like(np.asarray(z, dtype=float), xc + math.copysign(r + 0.08, xc))
-    return deck_top(spec, x_out, np.asarray(z, dtype=float))
+def facet_frame(spec, side):
+    """The steep side facet (UN-0091) on side +1 / -1: the point on its surface
+    where the stone row runs, its outward normal and its downhill tangent, in (x, y)."""
+    x0, k = spec["side_facet"]
+    H = deck_spec(spec)["H"]
+    L = math.hypot(1.0, k)
+    s_c = spec["stone_slope"]
+    px, py = side * (x0 + s_c / L), H - k * s_c / L
+    n = (side * k / L, 1.0 / L)
+    t = (side * 1.0 / L, -k / L)
+    return (px, py), n, t
 
 
 def deck_spec(spec):
@@ -342,15 +348,26 @@ def metal_sdf(spec, x, y, z):
             # Flat face, then bevels falling away on every side: no step.
             k = spec["bevel"]
             top = rmax(top, (top + k * face2d(spec, x, z)) / math.sqrt(1 + k * k))
+        if "side_facet" in spec:
+            # Steep flat facets down each side of the face, holding the stones.
+            x0, ks = spec["side_facet"]
+            top = rmax(top, (y - (H - RO) + ks * (np.abs(x) - x0)) / math.hypot(1.0, ks))
         d = rmax(rmax(band, loft_sdf(base, x, y, z) + RO), top)
         # Cut-outs: the complement of a cut, inset by RO, is (RO - cut).
         if "inlay" in spec:
             groove = np.maximum(inlay_region(spec, x, z), (H - INLAY_DEPTH) - y)
             d = rmax(d, RO - groove)
+        if "side_facet" in spec and "stone_row" in spec:
+            # A slot in each side facet, its floor parallel to the facet.
+            count, r, pitch = spec["stone_row"]
+            for side in (1, -1):
+                (px, py), (nx, ny), (tx, ty) = facet_frame(spec, side)
+                u = (x - px) * tx + (y - py) * ty
+                depth = (x - px) * nx + (y - py) * ny
+                slot = rbox2(u, z, r + 0.08, (count - 1) * pitch / 2 + r + 0.25, r * 0.6)
+                d = rmax(d, RO - np.maximum(slot, -0.55 - depth))
         for xc in spec.get("channels", []):
-            # A flat-bottomed seat, level with the outer edge of the stones, so
-            # the stones sit upright with their tables facing up.
-            seat = deck_seat(spec, xc, z) if "stone_row" in spec else deck_top(spec, x, z)
+            seat = deck_top(spec, x, z) if "deck" in spec else H
             ch = np.maximum(channel_region(spec, xc, x, z), (seat - 0.55) - y)
             d = rmax(d, RO - ch)
         for cx, cz, r in spec.get("solo_stones", []):
@@ -504,9 +521,9 @@ def stones_mesh(spec):
     if "stone_row" in spec:
         count, r, pitch = spec["stone_row"]
         top = deck_spec(spec)["H"]
-        for xc in spec.get("channels", []):
+        for side in (1, -1):
             for k in range(count):
-                placed.append((xc, (k - (count - 1) / 2) * pitch, r))
+                placed.append((side, (k - (count - 1) / 2) * pitch, r))
         H = top
     for xc in spec.get("channels", []) if "stone_row" not in spec else []:
         r, pitch = 0.575, 1.3
@@ -520,11 +537,17 @@ def stones_mesh(spec):
     k = spec.get("bevel", 0.0)
     for cx, cz, r in placed:
         tris, ch = brilliant(r)
-        if "deck" in spec:
-            top = deck_seat(spec, cx, np.array(cz)) if "stone_row" in spec else deck_top(spec, np.array(cx), np.array(cz))
-        else:
-            top = H
-        # Upright: the table faces straight up, just below the outer edge of the seat.
+        if "side_facet" in spec and "stone_row" in spec:
+            # Lying in the side facet, the table facing outwards along its normal.
+            (px, py), (nx, ny), _ = facet_frame(spec, cx)
+            a = -math.copysign(math.atan2(abs(nx), ny), cx)
+            c, s_ = math.cos(a), math.sin(a)
+            rot = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]])
+            tris = (tris.reshape(-1, 3) @ rot.T).reshape(tris.shape)
+            off = -(0.1 + ch)
+            all_tris.append(tris + np.array([px + nx * off, py + ny * off, cz]))
+            continue
+        top = deck_top(spec, np.array(cx), np.array(cz)) if "deck" in spec else H
         y0 = top - 0.1 - ch
         all_tris.append(tris + np.array([cx, float(y0), cz]))
     tris = np.concatenate(all_tris)
