@@ -81,27 +81,27 @@ export interface Coating {
 }
 
 export const COATING_FAMILIES: CoatingFamily[] = [
-  { id: "yellow-gold", name: "Yellow Gold", swatch: "#DFAA3E" },
-  { id: "rose-gold", name: "Rose Gold", swatch: "#C37E60" },
+  { id: "yellow-gold", name: "Yellow Gold", swatch: "#EEBC4E" },
+  { id: "rose-gold", name: "Rose Gold", swatch: "#D78F6F" },
   { id: "palladium", name: "Palladium", swatch: "#BFB9B6" },
-  { id: "ruthenium", name: "Black Ruthenium", swatch: "#413F40" },
+  { id: "ruthenium", name: "Black Ruthenium", swatch: "#545253" },
 ];
 
 export const COATINGS: Coating[] = [
   { id: "gold-24k", family: "yellow-gold", karat: 24, label: "24 Karat Gold Plating",
-    color: "#EEBD50", pbr: "#FCC75E", shopifyValue: "24K Gold", demoSurcharge: 60 },
+    color: "#F6CD64", pbr: "#FCC75E", shopifyValue: "24K Gold", demoSurcharge: 60 },
   { id: "gold-18k", family: "yellow-gold", karat: 18, label: "18 Karat Gold Plating",
-    color: "#DFAA3E", pbr: "#F4CF86", shopifyValue: "18K Gold", demoSurcharge: 45 },
+    color: "#EEBC4E", pbr: "#F4CF86", shopifyValue: "18K Gold", demoSurcharge: 45 },
   { id: "gold-14k", family: "yellow-gold", karat: 14, label: "14 Karat Gold Plating",
-    color: "#E8C27C", pbr: "#F1D7A2", shopifyValue: "14K Gold", demoSurcharge: 35 },
+    color: "#F0CE8C", pbr: "#F1D7A2", shopifyValue: "14K Gold", demoSurcharge: 35 },
   { id: "gold-9k", family: "yellow-gold", karat: 9, label: "9 Karat Gold Plating",
-    color: "#CFA062", pbr: "#EAD3AE", shopifyValue: "9K Gold", demoSurcharge: 25 },
+    color: "#DEB170", pbr: "#EAD3AE", shopifyValue: "9K Gold", demoSurcharge: 25 },
   { id: "rose-18k", family: "rose-gold", karat: 18, label: "18 Karat Rose Gold Plating",
-    color: "#C37E60", pbr: "#F0BCA2", shopifyValue: "18K Rose Gold", demoSurcharge: 45 },
+    color: "#D78F6F", pbr: "#F0BCA2", shopifyValue: "18K Rose Gold", demoSurcharge: 45 },
   { id: "palladium", family: "palladium", label: "Palladium Plating",
     color: "#BFB9B6", pbr: "#DCD8D3", shopifyValue: "Palladium", demoSurcharge: 55 },
   { id: "ruthenium", family: "ruthenium", label: "Black Ruthenium Plating",
-    color: "#413F40", pbr: "#5C5A58", shopifyValue: "Black Ruthenium", demoSurcharge: 40 },
+    color: "#545253", pbr: "#5C5A58", shopifyValue: "Black Ruthenium", demoSurcharge: 40 },
 ];
 
 export const coatingById = (id: string) => COATINGS.find(c => c.id === id) ?? COATINGS[1];
