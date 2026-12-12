@@ -12,6 +12,7 @@ docs.md section 5.2:
       Inlay                 optional
       Stones                optional
       EngravingArea_Face    optional, transparent UV-mapped quad just above the face
+      EngravingArea_FaceImage optional, the whole flat face, for uploaded images
       EngravingArea_Band    transparent UV-mapped strip just outside the band
 
 Shapes are approximations taken from the turntable reference videos. The real
@@ -579,6 +580,40 @@ def face_engraving_area(model, spec):
     return p, np.tile([0.0, 1.0, 0.0], (4, 1)), f, uv
 
 
+def face_image_area(model, spec, n=160):
+    """The whole flat face, inset just inside its rounded edge: uploaded images are
+    drawn over all of it. A fan of triangles from the centre (every face outline
+    is convex); u runs along +X and v along +Z across the face's bounding box,
+    as on EngravingArea_Face."""
+    if model not in FACE_ENGRAVING:
+        return None
+    inset = RO + 0.1
+    hx, hz = face_half(spec)
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    dx, dz = np.cos(a), np.sin(a)
+    lo, hi = np.zeros(n), np.full(n, 2 * max(hx, hz) + 2)
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        inside = face2d(spec, dx * mid, dz * mid) < -inset
+        lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
+    y = spec["H"] + 0.02
+    rim = np.stack([dx * lo, np.full(n, y), dz * lo], 1)
+    p = np.vstack([[0.0, y, 0.0], rim])
+    (x0, z0), (x1, z1) = p[:, [0, 2]].min(0), p[:, [0, 2]].max(0)
+    uv = np.stack([(p[:, 0] - x0) / (x1 - x0), (p[:, 2] - z0) / (z1 - z0)], 1)
+    f = np.array([[0, 1 + i, 1 + (i + 1) % n] for i in range(n)])
+    f = orient_to(p, f, np.array([0, 1, 0]))
+    # Stones set in the face (UN-0086) stay clear of the image: their seats, as
+    # rounded squares in UV units, which the viewer erases from the picture.
+    holes = []
+    for cx, cz, r in spec.get("solo_stones", []):
+        h = r * 1.55 + 0.2
+        holes.append([round((cx - h - x0) / (x1 - x0), 4), round((cz - h - z0) / (z1 - z0), 4),
+                      round((cx + h - x0) / (x1 - x0), 4), round((cz + h - z0) / (z1 - z0), 4)])
+    extras = {"holes": holes} if holes else None
+    return (p, np.tile([0.0, 1.0, 0.0], (len(p), 1)), f, uv), extras
+
+
 def band_engraving_area(spec):
     """A strip on the outside of the band, centred on the bottom of the ring and
     following the band's real outer surface (its crown and taper), lifted just
@@ -676,7 +711,7 @@ class GLB:
             self.mat_ids[name] = len(self.doc["materials"]) - 1
         return self.mat_ids[name]
 
-    def mesh_node(self, name, pos, nrm, faces, uv, material):
+    def mesh_node(self, name, pos, nrm, faces, uv, material, extras=None):
         attrs = {"POSITION": self._accessor((pos * MM).astype(np.float32), "VEC3", 34962, True),
                  "NORMAL": self._accessor(nrm.astype(np.float32), "VEC3", 34962)}
         if uv is not None:
@@ -685,7 +720,10 @@ class GLB:
                 "indices": self._accessor(faces.astype(np.uint32).ravel(), "SCALAR", 34963),
                 "material": self.material(material)}
         self.doc["meshes"].append({"name": name, "primitives": [prim]})
-        self.doc["nodes"].append({"name": name, "mesh": len(self.doc["meshes"]) - 1})
+        node = {"name": name, "mesh": len(self.doc["meshes"]) - 1}
+        if extras:
+            node["extras"] = extras
+        self.doc["nodes"].append(node)
         return len(self.doc["nodes"]) - 1
 
     def write(self, path, children, extras):
@@ -766,6 +804,10 @@ def build(model):
     area = face_engraving_area(model, spec)
     if area:
         children.append(glb.mesh_node("EngravingArea_Face", *area, "Engraving_Placeholder"))
+    full = face_image_area(model, spec)
+    if full:
+        children.append(glb.mesh_node("EngravingArea_FaceImage", *full[0], "Engraving_Placeholder",
+                                      extras=full[1]))
     children.append(glb.mesh_node("EngravingArea_Band", *band_engraving_area(spec),
                                   "Engraving_Placeholder"))
 

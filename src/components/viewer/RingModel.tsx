@@ -8,7 +8,9 @@ import {
   INLAYS, STONES, coatingById, finishById, type EngravingZone, type FinishId,
 } from "@/data/catalog";
 import { useConfigurator } from "@/lib/configurator/store";
-import { drawEngraving, drawEngravingImage, engravingAreaSize, fontFamily, loadEngravingImage } from "./engravingTexture";
+import {
+  drawEngraving, drawEngravingImage, engravingAreaSize, fontFamily, loadEngravingImage, planarAreaSize,
+} from "./engravingTexture";
 
 export const RING_SCALE = 40; // GLB units are metres; 40x makes the ring ~1 unit tall
 
@@ -44,6 +46,8 @@ function useMaterials() {
       // full extra render pass every frame, too much for weaker graphics chips.
       stone: new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.02, envMapIntensity: 2.2 }),
       engraving: { face: engraving(), band: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
+      // Uploaded face images cover the whole face (EngravingArea_FaceImage).
+      faceImage: engraving(),
     };
   }, []);
 }
@@ -54,6 +58,7 @@ type FaceImage = { url: string; invert: boolean } | null | undefined;
 function useEngravingTexture(
   mesh: THREE.Mesh | undefined, mat: THREE.MeshStandardMaterial,
   text: string, fontId: string, ink: string, invalidate: () => void, image?: FaceImage,
+  fullFace = false,
 ) {
   const [canvas] = useState(() => (typeof document === "undefined" ? null : document.createElement("canvas")));
   const texture = useMemo(() => {
@@ -64,7 +69,11 @@ function useEngravingTexture(
     t.anisotropy = 8;
     return t;
   }, [canvas]);
-  const size = useMemo(() => (mesh ? engravingAreaSize(mesh.geometry) : null), [mesh]);
+  const holes = useMemo(() => (mesh?.userData.holes as number[][] | undefined) ?? [], [mesh]);
+  const size = useMemo(
+    () => (mesh ? (fullFace ? planarAreaSize(mesh.geometry) : engravingAreaSize(mesh.geometry)) : null),
+    [mesh, fullFace],
+  );
 
   useEffect(() => {
     if (!canvas || !texture || !size) return;
@@ -75,7 +84,7 @@ function useEngravingTexture(
     const draw = (img?: HTMLImageElement) => {
       if (cancelled) return;
       const [w, h] = [canvas.width, canvas.height];
-      if (img) drawEngravingImage(canvas, size, img, ink, invert);
+      if (img) drawEngravingImage(canvas, size, img, ink, invert, fullFace, holes);
       else drawEngraving(canvas, size, imageUrl ? "" : text, family, ink);
       // A different model has a different area size; the GPU texture must be
       // reallocated rather than updated in place.
@@ -95,7 +104,7 @@ function useEngravingTexture(
       document.fonts.load(`48px ${family}`, text || "A").then(() => draw()).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [canvas, texture, size, text, fontId, ink, mat, invalidate, image?.url, image?.invert]);
+  }, [canvas, texture, size, holes, text, fontId, ink, mat, invalidate, image?.url, image?.invert, fullFace]);
 }
 
 export function RingModel() {
@@ -107,7 +116,7 @@ export function RingModel() {
 
   const { root, areas } = useMemo(() => {
     const root = scene.clone(true);
-    const areas: Partial<Record<EngravingZone, THREE.Mesh>> = {};
+    const areas: Partial<Record<EngravingZone | "faceImage", THREE.Mesh>> = {};
     root.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return;
       switch (o.name) {
@@ -118,6 +127,7 @@ export function RingModel() {
         case "Stones": o.material = mats.stone; break;
         case "EngravingArea_Face": o.material = mats.engraving.face; areas.face = o; break;
         case "EngravingArea_Band": o.material = mats.engraving.band; areas.band = o; break;
+        case "EngravingArea_FaceImage": o.material = mats.faceImage; areas.faceImage = o; break;
       }
     });
     return { root, areas };
@@ -141,7 +151,13 @@ export function RingModel() {
 
   // Engraving cuts through the plating: dark ink on light metals, light on black.
   const ink = dark ? "rgba(205,205,205,0.92)" : "rgba(52,44,32,0.88)";
-  useEngravingTexture(areas.face, mats.engraving.face, config.engraving.face.text, config.engraving.face.font, ink, invalidate, config.engraving.face.image);
+  // An uploaded face image covers the whole face when the model has a full-face
+  // area; face text stays in the smaller centred area.
+  const face = config.engraving.face;
+  const fullFace = Boolean(areas.faceImage);
+  useEngravingTexture(areas.face, mats.engraving.face, fullFace && face.image?.url ? "" : face.text, face.font, ink, invalidate,
+    fullFace ? undefined : face.image);
+  useEngravingTexture(areas.faceImage, mats.faceImage, "", face.font, ink, invalidate, face.image, true);
   useEngravingTexture(areas.band, mats.engraving.band, config.engraving.band.text, config.engraving.band.font, ink, invalidate);
 
   return <primitive object={root} scale={RING_SCALE} />;

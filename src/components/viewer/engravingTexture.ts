@@ -3,6 +3,14 @@ import { ENGRAVING_FONTS } from "@/data/catalog";
 
 const PX_PER_MM = 80;
 
+/** Size in mm of a flat engraving area (EngravingArea_FaceImage): its extent
+ * across (x) and along (z) the finger, which its UVs span. */
+export function planarAreaSize(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox();
+  const b = geometry.boundingBox!;
+  return { width: (b.max.x - b.min.x) * 1000, height: (b.max.z - b.min.z) * 1000 };
+}
+
 /** Size in mm of an engraving area mesh, measured along its UV axes. */
 export function engravingAreaSize(geometry: THREE.BufferGeometry) {
   const pos = geometry.getAttribute("position");
@@ -92,8 +100,10 @@ export function loadEngravingImage(url: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Draws an uploaded image as an engraving: the image is fitted inside the area
- * and turned into a mask in the engraving ink. Images with transparency engrave
+ * Draws an uploaded image as an engraving, turned into a mask in the engraving
+ * ink. With `cover` the image fills the whole area, cropped at its edges (the
+ * full-face area, which the face's own outline then trims); otherwise it is
+ * fitted inside the area with a margin. Images with transparency engrave
  * their visible shapes; opaque images engrave their dark parts (a dark logo on a
  * white background works as expected). `invert` swaps engraved and plain parts.
  */
@@ -103,13 +113,17 @@ export function drawEngravingImage(
   img: HTMLImageElement,
   ink: string,
   invert: boolean,
+  cover = false,
+  holes: number[][] = [],
 ) {
   canvas.width = Math.max(64, Math.round(size.width * PX_PER_MM));
   canvas.height = Math.max(64, Math.round(size.height * PX_PER_MM));
   const ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const scale = Math.min((canvas.width * 0.86) / img.naturalWidth, (canvas.height * 0.86) / img.naturalHeight);
+  const scale = cover
+    ? Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight)
+    : Math.min((canvas.width * 0.86) / img.naturalWidth, (canvas.height * 0.86) / img.naturalHeight);
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
   const h = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -154,4 +168,13 @@ export function drawEngravingImage(
   const off = Math.max(1, canvas.height * 0.004);
   ctx.drawImage(tinted("rgba(255,255,255,0.35)"), x + off, y + off);
   ctx.drawImage(tinted(ink), x, y);
+  // Leave stones set in the face clear: [u0, v0, u1, v1] rectangles in UV units.
+  ctx.globalCompositeOperation = "destination-out";
+  for (const [u0, v0, u1, v1] of holes) {
+    const [hx, hy, hw, hh] = [u0 * canvas.width, v0 * canvas.height, (u1 - u0) * canvas.width, (v1 - v0) * canvas.height];
+    ctx.beginPath();
+    ctx.roundRect(hx, hy, hw, hh, Math.min(hw, hh) * 0.2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
 }
