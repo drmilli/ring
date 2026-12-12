@@ -42,8 +42,8 @@ export const configurationSchema = z
     if (m.hasStones !== (c.stoneId !== null)) ctx.addIssue({ code: "custom", message: "Stones not supported" });
     if (!m.engravingZones.includes("face") && (c.engraving.face.text || c.engraving.face.image))
       ctx.addIssue({ code: "custom", message: "Face engraving not supported" });
-    if (c.engraving.face.text.trim() && c.engraving.face.image)
-      ctx.addIssue({ code: "custom", message: "The face takes either text or an image" });
+    if (c.engraving.face.text.trim())
+      ctx.addIssue({ code: "custom", message: "The face takes an image only, not text" });
   });
 
 export type RingConfiguration = z.infer<typeof configurationSchema>;
@@ -59,7 +59,7 @@ export function defaultsFor(modelId: ModelId, from?: RingConfiguration): RingCon
     size: from?.size ?? DEFAULT_SIZE,
     engraving: {
       face: m.engravingZones.includes("face")
-        ? from?.engraving.face ?? { text: "", font: "serif", image: null }
+        ? { ...(from?.engraving.face ?? { font: "serif", image: null }), text: "" }
         : { text: "", font: from?.engraving.face.font ?? "serif", image: null },
       band: from?.engraving.band ?? { text: "", font: "serif" },
     },
@@ -92,6 +92,9 @@ export function decodeConfiguration(code: string): RingConfiguration | null {
       const { inner, ...rest } = data.engraving;
       data.engraving = { ...rest, band: { ...inner, text: String(inner?.text ?? "").slice(0, ENGRAVING_LIMITS.band) } };
     }
+    // The face used to take text as well as images; it now takes images only, so
+    // older designs keep everything but their face text.
+    if (data?.engraving?.face && typeof data.engraving.face === "object") data.engraving.face.text = "";
     // Designs saved before the switch to German sizes stored a US size (5 to 13).
     if (typeof data?.size === "number" && data.size < SIZES[0]) data.size = sizeFromUs(data.size);
     // Models can lose an option as the catalogue is corrected (UN-0089 turned out

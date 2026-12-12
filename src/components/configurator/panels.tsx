@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
 import {
   COATINGS, COATING_FAMILIES, ENGRAVING_FONTS, ENGRAVING_LIMITS, FINISHES, INLAYS, MODELS, MODEL_IDS,
   SIZES, STONES, coatingById, innerDiameterMm, type EngravingZone, type FinishId,
@@ -126,16 +125,8 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
   const zones = MODELS[config.modelId].engravingZones;
   const line = config.engraving[zone];
   const limit = ENGRAVING_LIMITS[zone];
-  // The face takes either text or an uploaded image; the band takes text only.
-  const faceImage = config.engraving.face.image;
-  const [faceMode, setFaceMode] = useState<"text" | "image">(faceImage ? "image" : "text");
-  const mode = zone === "face" ? (faceImage ? "image" : faceMode) : "text";
-  const chooseMode = (m: "text" | "image") => {
-    setFaceMode(m);
-    // Switching discards the other kind, so the order is never ambiguous.
-    if (m === "text" && faceImage) setEngraving("face", { image: null });
-    if (m === "image" && config.engraving.face.text) setEngraving("face", { text: "" });
-  };
+  // The face takes an uploaded image only; the band takes text.
+  const mode = zone === "face" ? "image" : "text";
 
   return (
     <Card title="Engraving" aside={`+ ${fmt(prices.engraving, prices)} each`}>
@@ -150,14 +141,6 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
         ))}
       </div>
 
-      {zone === "face" && (
-        <div className="mb-4 flex gap-2" role="group" aria-label="Face engraving type">
-          {(["text", "image"] as const).map(m => (
-            <Chip key={m} active={mode === m} onClick={() => chooseMode(m)}>{m === "text" ? "Text" : "Image"}</Chip>
-          ))}
-        </div>
-      )}
-
       {mode === "image" ? <FaceImageUpload /> : (<>
       <label className="block">
         <span className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-muted">
@@ -167,7 +150,7 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
           value={line.text}
           maxLength={limit}
           onChange={e => setEngraving(zone, { text: e.target.value.replace(/[^\p{L}\p{N} .,&+\-'♥]/gu, "") })}
-          placeholder={zone === "face" ? "E + M" : "Forever 03.12.2026"}
+          placeholder="Forever 03.12.2026"
           className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-lg outline-none focus:border-ink"
         />
       </label>
