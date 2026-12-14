@@ -16,7 +16,10 @@ export type EngravingZone = "face" | "band";
 
 export interface RingModel {
   id: ModelId;
+  /** Full name, e.g. "Siegelring Oval". */
   name: string;
+  /** Short name for the tabs, e.g. "Oval". */
+  label: string;
   shape: string;
   hasInlay: boolean;
   hasStones: boolean;
@@ -33,6 +36,7 @@ const model = (
 ): RingModel => ({
   id,
   name: title ? `Siegelring ${title}` : "Siegelring",
+  label: title || "Siegelring",
   shape,
   hasInlay: false,
   hasStones: false,
