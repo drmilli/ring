@@ -52,20 +52,20 @@ export const useCart = create<CartState>((set, get) => ({
         body: JSON.stringify({ configuration }),
       });
       const data = (await res.json()) as CartResponse;
-      if (!res.ok) throw new Error(data.error ?? "Could not add to cart.");
+      if (!res.ok) throw new Error(data.error ?? "Konnte nicht in den Warenkorb gelegt werden.");
       if (data.demo) {
         // Demo mode: keep a local cart so the flow can be tried without Shopify.
         set(s => ({ demo: true, count: s.count + 1, subtotal: s.subtotal + (demoPrice ?? 0), currency }));
-        get().notify("Added to cart (demo mode: connect Shopify to check out).");
+        get().notify("In den Warenkorb gelegt (Demomodus: Shopify verbinden, um zu bestellen).");
       } else if (data.cart) {
         set({
           demo: false, count: data.cart.totalQuantity, subtotal: Number(data.cart.subtotal.amount),
           currency: data.cart.subtotal.currencyCode, checkoutUrl: data.cart.checkoutUrl,
         });
-        get().notify("Added to cart.", data.cart.checkoutUrl);
+        get().notify("In den Warenkorb gelegt.", data.cart.checkoutUrl);
       }
     } catch (err) {
-      get().notify(err instanceof Error ? err.message : "Could not add to cart.");
+      get().notify(err instanceof Error ? err.message : "Konnte nicht in den Warenkorb gelegt werden.");
     } finally {
       set({ busy: false });
     }

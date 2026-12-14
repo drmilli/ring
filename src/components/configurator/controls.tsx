@@ -95,7 +95,7 @@ export function StepMenu({ className }: { className?: string }) {
   const setStep = useConfigurator(s => s.setStep);
   const modelId = useConfigurator(s => s.config.modelId);
   return (
-    <nav aria-label="Configuration steps" className={cx("flex gap-1", className)}>
+    <nav aria-label="Konfigurationsschritte" className={cx("flex gap-1", className)}>
       {STEPS.filter(s => s.available(modelId)).map(s => {
         const active = s.id === step;
         return (
@@ -124,9 +124,9 @@ export function ModelCard({ id, active, price, onClick }: {
         active ? "border-ink bg-white" : "border-line/70 hover:border-neutral-400")}>
       {active && <CheckBadge className="absolute right-2.5 top-2.5" />}
       <ShapeIcon id={id} className="size-8 text-ink" />
-      <span className="text-sm font-medium">{id}</span>
-      <span className="text-xs leading-snug text-muted">{m.shape}</span>
-      <span className="text-xs text-neutral-700">from {price}</span>
+      <span className="text-sm font-medium leading-snug">{m.name}</span>
+      <span className="text-xs leading-snug text-muted">{id} · {m.shape}</span>
+      <span className="text-xs text-neutral-700">ab {price}</span>
     </button>
   );
 }

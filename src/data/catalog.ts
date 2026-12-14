@@ -28,11 +28,11 @@ export interface RingModel {
 }
 
 const model = (
-  id: ModelId, shape: string, demoPrice: number,
+  id: ModelId, title: string, shape: string, demoPrice: number,
   opts: Partial<Pick<RingModel, "hasInlay" | "hasStones" | "engravingZones" | "defaultFinish">> = {},
 ): RingModel => ({
   id,
-  name: `Signet ${id}`,
+  name: title ? `Siegelring ${title}` : "Siegelring",
   shape,
   hasInlay: false,
   hasStones: false,
@@ -46,14 +46,14 @@ const model = (
 // Features per docs.md section 1.3. Prices are the shop prices (EUR) the client
 // gave; UN-0087 is still a placeholder.
 export const MODELS: Record<ModelId, RingModel> = {
-  "UN-0085": model("UN-0085", "Octagonal face", 119),
-  "UN-0086": model("UN-0086", "Square face, corner stone", 139, { hasStones: true }),
-  "UN-0087": model("UN-0087", "Rhombus face, faceted", 249),
-  "UN-0088": model("UN-0088", "Oval face", 119),
-  "UN-0089": model("UN-0089", "Long oval face", 119),
-  "UN-0090": model("UN-0090", "Long face, wide band", 119),
-  "UN-0091": model("UN-0091", "Cushion face, channel stones", 109, { hasStones: true }),
-  "UN-0092": model("UN-0092", "Cushion face", 99),
+  "UN-0085": model("UN-0085", "Octagon", "Achteckiger Kopf", 119),
+  "UN-0086": model("UN-0086", "0.01 Karat", "Quadratischer Kopf, Eckstein", 139, { hasStones: true }),
+  "UN-0087": model("UN-0087", "Silber Raute", "Rautenkopf, facettiert", 249),
+  "UN-0088": model("UN-0088", "Rund", "Ovaler Kopf", 119),
+  "UN-0089": model("UN-0089", "Oval", "Langer ovaler Kopf", 119),
+  "UN-0090": model("UN-0090", "Silber Eckig Groß", "Langer Kopf, breite Schiene", 119),
+  "UN-0091": model("UN-0091", "CZ", "Kissenkopf, Steinreihen", 109, { hasStones: true }),
+  "UN-0092": model("UN-0092", "", "Kissenkopf", 99),
 };
 
 // Coatings from the BRAUNING coating sheet ("Unsere Beschichtungsmöglichkeiten").
@@ -81,26 +81,26 @@ export interface Coating {
 }
 
 export const COATING_FAMILIES: CoatingFamily[] = [
-  { id: "yellow-gold", name: "Yellow Gold", swatch: "#EEBC4E" },
-  { id: "rose-gold", name: "Rose Gold", swatch: "#D78F6F" },
+  { id: "yellow-gold", name: "Gelbgold", swatch: "#EEBC4E" },
+  { id: "rose-gold", name: "Roségold", swatch: "#D78F6F" },
   { id: "palladium", name: "Palladium", swatch: "#BFB9B6" },
-  { id: "ruthenium", name: "Black Ruthenium", swatch: "#545253" },
+  { id: "ruthenium", name: "Schwarz Ruthenium", swatch: "#545253" },
 ];
 
 export const COATINGS: Coating[] = [
-  { id: "gold-24k", family: "yellow-gold", karat: 24, label: "24 Karat Gold Plating",
+  { id: "gold-24k", family: "yellow-gold", karat: 24, label: "24 Karat Vergoldung",
     color: "#F6CD64", pbr: "#FCC75E", shopifyValue: "24K Gold", demoSurcharge: 60 },
-  { id: "gold-18k", family: "yellow-gold", karat: 18, label: "18 Karat Gold Plating",
+  { id: "gold-18k", family: "yellow-gold", karat: 18, label: "18 Karat Vergoldung",
     color: "#EEBC4E", pbr: "#F4CF86", shopifyValue: "18K Gold", demoSurcharge: 45 },
-  { id: "gold-14k", family: "yellow-gold", karat: 14, label: "14 Karat Gold Plating",
+  { id: "gold-14k", family: "yellow-gold", karat: 14, label: "14 Karat Vergoldung",
     color: "#F0CE8C", pbr: "#F1D7A2", shopifyValue: "14K Gold", demoSurcharge: 35 },
-  { id: "gold-9k", family: "yellow-gold", karat: 9, label: "9 Karat Gold Plating",
+  { id: "gold-9k", family: "yellow-gold", karat: 9, label: "9 Karat Vergoldung",
     color: "#DEB170", pbr: "#EAD3AE", shopifyValue: "9K Gold", demoSurcharge: 25 },
-  { id: "rose-18k", family: "rose-gold", karat: 18, label: "18 Karat Rose Gold Plating",
+  { id: "rose-18k", family: "rose-gold", karat: 18, label: "18 Karat Roségold",
     color: "#D78F6F", pbr: "#F0BCA2", shopifyValue: "18K Rose Gold", demoSurcharge: 45 },
-  { id: "palladium", family: "palladium", label: "Palladium Plating",
+  { id: "palladium", family: "palladium", label: "Palladium",
     color: "#BFB9B6", pbr: "#DCD8D3", shopifyValue: "Palladium", demoSurcharge: 55 },
-  { id: "ruthenium", family: "ruthenium", label: "Black Ruthenium Plating",
+  { id: "ruthenium", family: "ruthenium", label: "Schwarz Ruthenium",
     color: "#545253", pbr: "#5C5A58", shopifyValue: "Black Ruthenium", demoSurcharge: 40 },
 ];
 
@@ -109,22 +109,22 @@ export const coatingById = (id: string) => COATINGS.find(c => c.id === id) ?? CO
 export const FINISHES: { id: FinishId; label: string; roughness: number }[] = [
   // Polished is not a perfect mirror: a little roughness softens the reflections
   // the way real polished gold and silver look in product photos.
-  { id: "polished", label: "Polished", roughness: 0.15 },
-  { id: "satin", label: "Satin", roughness: 0.28 },
-  { id: "matte", label: "Matte", roughness: 0.45 },
-  { id: "brushed", label: "Brushed", roughness: 0.3 },
+  { id: "polished", label: "Poliert", roughness: 0.15 },
+  { id: "satin", label: "Seidenmatt", roughness: 0.28 },
+  { id: "matte", label: "Matt", roughness: 0.45 },
+  { id: "brushed", label: "Gebürstet", roughness: 0.3 },
 ];
 
 export const finishById = (id: FinishId) => FINISHES.find(f => f.id === id)!;
 
 // Inlay and stone options are still to be confirmed (docs.md section 16).
-export const INLAYS = [{ id: "onyx", label: "Black Onyx", color: "#0B0B0D" }];
-export const STONES = [{ id: "white", label: "White", color: "#FFFFFF" }];
+export const INLAYS = [{ id: "onyx", label: "Schwarzer Onyx", color: "#0B0B0D" }];
+export const STONES = [{ id: "white", label: "Weiß", color: "#FFFFFF" }];
 
 export const ENGRAVING_FONTS = [
-  { id: "serif", label: "Serif", cssVar: "--font-engrave-serif" },
-  { id: "sans", label: "Sans", cssVar: "--font-engrave-sans" },
-  { id: "script", label: "Script", cssVar: "--font-engrave-script" },
+  { id: "serif", label: "Serifen", cssVar: "--font-engrave-serif" },
+  { id: "sans", label: "Serifenlos", cssVar: "--font-engrave-sans" },
+  { id: "script", label: "Schreibschrift", cssVar: "--font-engrave-script" },
 ] as const;
 export type EngravingFontId = (typeof ENGRAVING_FONTS)[number]["id"];
 

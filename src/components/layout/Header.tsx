@@ -14,20 +14,19 @@ export function Header() {
   return (
     <header className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-4 sm:pt-4">
       <div className="flex gap-2">
-        <IconButton aria-label="Call us"><Phone className="size-5" strokeWidth={1.6} /></IconButton>
-        <IconButton aria-label="Book an appointment" className="max-sm:hidden"><CalendarDays className="size-5" strokeWidth={1.6} /></IconButton>
+        <IconButton aria-label="Anrufen"><Phone className="size-5" strokeWidth={1.6} /></IconButton>
+        <IconButton aria-label="Termin buchen" className="max-sm:hidden"><CalendarDays className="size-5" strokeWidth={1.6} /></IconButton>
       </div>
-      <a href="/" className="flex flex-col items-center leading-none" aria-label={`${site.brand} ${site.tagline}`}>
-        <span className="pl-[0.32em] text-xl font-semibold tracking-[0.32em] text-brand sm:text-[26px]">{site.brand}</span>
-        <span className="mt-1.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.28em] text-bronze sm:text-[10px]">
-          <span className="h-px w-5 bg-bronze/60 max-sm:hidden" />{site.tagline}<span className="h-px w-5 bg-bronze/60 max-sm:hidden" />
-        </span>
+      <a href="/" className="block shrink-0" aria-label={`${site.brand} ${site.tagline}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+        <img src={site.logo} alt={`${site.brand} ${site.tagline}`} width={827} height={460}
+          className="h-14 w-auto sm:h-[72px]" />
       </a>
       <div className="flex gap-2">
-        <IconButton aria-label="Search" className="max-sm:hidden"><Search className="size-5" strokeWidth={1.6} /></IconButton>
+        <IconButton aria-label="Suche" className="max-sm:hidden"><Search className="size-5" strokeWidth={1.6} /></IconButton>
         <a
           href={checkoutUrl ?? "#"}
-          aria-label={`Cart, ${count} items`}
+          aria-label={`Warenkorb, ${count} Artikel`}
           className="flex items-center gap-3 rounded-full bg-white py-1 pl-1 pr-5 shadow-sm"
         >
           <span className="relative grid size-12 place-items-center rounded-full bg-ink text-white">
@@ -40,8 +39,8 @@ export function Header() {
           </span>
           <span className="text-[15px] max-sm:hidden">{formatPrice(subtotal, currency ?? site.currency, site.locale)}</span>
         </a>
-        <IconButton aria-label="Wishlist" className="max-md:hidden"><Heart className="size-5" strokeWidth={1.6} /></IconButton>
-        <IconButton aria-label="Account" className="max-md:hidden"><User className="size-5" strokeWidth={1.6} /></IconButton>
+        <IconButton aria-label="Merkliste" className="max-md:hidden"><Heart className="size-5" strokeWidth={1.6} /></IconButton>
+        <IconButton aria-label="Konto" className="max-md:hidden"><User className="size-5" strokeWidth={1.6} /></IconButton>
       </div>
     </header>
   );

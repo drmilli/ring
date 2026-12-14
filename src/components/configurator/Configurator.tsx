@@ -18,14 +18,14 @@ function ViewerTools({ stage }: { stage: React.RefObject<HTMLDivElement | null> 
   const requestView = useConfigurator(s => s.requestView);
   return (
     <div className="absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3 max-lg:top-2 max-lg:translate-y-0 max-sm:gap-2 max-sm:[&>button]:size-10">
-      <IconButton aria-label="Reset view" title="Reset view" onClick={() => requestView("three")}>
+      <IconButton aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen" onClick={() => requestView("three")}>
         <ScanLine className="size-5" strokeWidth={1.6} />
       </IconButton>
-      <IconButton aria-label={autoRotate ? "Stop rotating" : "Rotate automatically"} title="Auto-rotate"
+      <IconButton aria-label={autoRotate ? "Drehung stoppen" : "Automatisch drehen"} title="Automatisch drehen"
         aria-pressed={autoRotate} onClick={toggleAutoRotate}>
         {autoRotate ? <Pause className="size-5" strokeWidth={1.6} /> : <Play className="size-5" strokeWidth={1.6} />}
       </IconButton>
-      <IconButton aria-label="Full screen" title="Full screen"
+      <IconButton aria-label="Vollbild" title="Vollbild"
         onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())}>
         <Maximize2 className="size-5" strokeWidth={1.6} />
       </IconButton>
@@ -39,11 +39,11 @@ function OrbitScrubbers() {
   return (
     <>
       <div className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2">
-        <Scrubber orientation="horizontal" label="Rotate ring" min={0} max={360}
+        <Scrubber orientation="horizontal" label="Ring drehen" min={0} max={360}
           value={orbit.azimuth} onChange={azimuth => commandOrbit({ azimuth })} />
       </div>
       <div className="absolute right-2 top-1/2 z-10 -translate-y-1/2 max-lg:hidden">
-        <Scrubber orientation="vertical" label="Tilt ring" min={5} max={150}
+        <Scrubber orientation="vertical" label="Ring kippen" min={5} max={150}
           value={orbit.polar} onChange={polar => commandOrbit({ polar })} />
       </div>
     </>

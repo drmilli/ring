@@ -34,27 +34,27 @@ const fontLabel = (id: string) => ENGRAVING_FONTS.find(f => f.id === id)?.label 
  */
 function attributesFor(c: RingConfiguration, origin: string) {
   const attrs: { key: string; value: string }[] = [
-    { key: "Model", value: MODELS[c.modelId].name },
-    { key: "Coating", value: coatingById(c.coatingId).label },
-    { key: "Face finish", value: finishById(c.finish.face).label },
-    { key: "Band finish", value: finishById(c.finish.shank).label },
-    { key: "Size", value: String(c.size) },
+    { key: "Modell", value: MODELS[c.modelId].name },
+    { key: "Beschichtung", value: coatingById(c.coatingId).label },
+    { key: "Oberfläche Kopf", value: finishById(c.finish.face).label },
+    { key: "Oberfläche Ringschiene", value: finishById(c.finish.shank).label },
+    { key: "Größe", value: String(c.size) },
   ];
-  if (c.inlayId) attrs.push({ key: "Inlay", value: INLAYS.find(i => i.id === c.inlayId)!.label });
-  if (c.stoneId) attrs.push({ key: "Stones", value: STONES.find(s => s.id === c.stoneId)!.label });
+  if (c.inlayId) attrs.push({ key: "Einlage", value: INLAYS.find(i => i.id === c.inlayId)!.label });
+  if (c.stoneId) attrs.push({ key: "Steine", value: STONES.find(s => s.id === c.stoneId)!.label });
   if (c.engraving.face.image) {
     // Locally stored images (demo mode) have a site-relative URL; the workshop needs a full one.
     const url = new URL(c.engraving.face.image.url, origin).toString();
-    attrs.push({ key: "Engraving image (face)", value: url });
-    if (c.engraving.face.image.invert) attrs.push({ key: "Engraving image inverted", value: "Yes, engrave the light parts" });
+    attrs.push({ key: "Gravurbild (Kopf)", value: url });
+    if (c.engraving.face.image.invert) attrs.push({ key: "Gravurbild invertiert", value: "Ja, helle Bereiche gravieren" });
   }
   if (c.engraving.face.text.trim()) {
-    attrs.push({ key: "Engraving (face)", value: c.engraving.face.text.trim() });
-    attrs.push({ key: "Engraving font (face)", value: fontLabel(c.engraving.face.font) });
+    attrs.push({ key: "Gravur (Kopf)", value: c.engraving.face.text.trim() });
+    attrs.push({ key: "Schriftart (Kopf)", value: fontLabel(c.engraving.face.font) });
   }
   if (c.engraving.band.text.trim()) {
-    attrs.push({ key: "Engraving (outside band)", value: c.engraving.band.text.trim() });
-    attrs.push({ key: "Engraving font (outside band)", value: fontLabel(c.engraving.band.font) });
+    attrs.push({ key: "Gravur (außen auf der Schiene)", value: c.engraving.band.text.trim() });
+    attrs.push({ key: "Schriftart (außen auf der Schiene)", value: fontLabel(c.engraving.band.font) });
   }
   attrs.push({ key: "_configuration", value: encodeConfiguration(c) });
   return attrs;
@@ -66,7 +66,7 @@ export class CartError extends Error {}
 export async function addConfiguredRing(c: RingConfiguration, origin: string, cartId?: string): Promise<CartSummary> {
   const { byModel, engraving } = await fetchRingProducts();
   const variant = findVariant(byModel[c.modelId], c.coatingId, c.size);
-  if (!variant?.availableForSale) throw new CartError("This combination is not available.");
+  if (!variant?.availableForSale) throw new CartError("Diese Kombination ist nicht verfügbar.");
 
   const lines = [{ merchandiseId: variant.id, quantity: 1, attributes: attributesFor(c, origin) }];
   const zones = engravedZones(c);
@@ -75,7 +75,7 @@ export async function addConfiguredRing(c: RingConfiguration, origin: string, ca
     lines.push({
       merchandiseId: engravingVariant.id,
       quantity: zones.length,
-      attributes: [{ key: "For", value: `${MODELS[c.modelId].name}, ${zones.join(" + ")}` }],
+      attributes: [{ key: "Für", value: `${MODELS[c.modelId].name}, ${zones.map(z => (z === "face" ? "Kopf" : "Ringschiene")).join(" + ")}` }],
     });
   }
 

@@ -9,13 +9,13 @@ const serif = Cormorant_Garamond({ subsets: ["latin", "latin-ext"], weight: ["50
 const script = Great_Vibes({ subsets: ["latin", "latin-ext"], weight: "400", variable: "--font-engrave-script" });
 
 export const metadata: Metadata = {
-  title: `Ring Configurator · ${site.brand} ${site.tagline}`,
-  description: "Design your signet ring in 3D: choose the model, precious metal, finish, engraving and size.",
+  title: `Ringkonfigurator · ${site.brand} ${site.tagline}`,
+  description: "Gestalten Sie Ihren Siegelring in 3D: Modell, Edelmetall, Oberfläche, Gravur und Größe wählen.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="de">
       <body className={`${ui.variable} ${serif.variable} ${script.variable} font-sans [--font-engrave-sans:var(--font-ui)]`}>
         {children}
       </body>

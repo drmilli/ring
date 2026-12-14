@@ -1,19 +1,19 @@
 // Store-wide settings.
 export const site = {
-  brand: "BRAUNING",
-  tagline: "Oberflächentechnik",
-  subline: "& Metallaufarbeitung",
+  brand: "Skars",
+  tagline: "Jewelry",
+  logo: "/logo.png",
   // Used for demo-mode prices only; with Shopify connected the store currency wins.
   currency: "EUR",
   locale: "de-DE",
   nav: [
-    { label: "Signet Rings", href: "#" },
-    { label: "Collection", href: "#" },
-    { label: "Ring Configurator", href: "/", active: true },
-    { label: "Sample Rings", href: "#" },
+    { label: "Siegelringe", href: "#" },
+    { label: "Kollektion", href: "#" },
+    { label: "Ringkonfigurator", href: "/", active: true },
+    { label: "Musterringe", href: "#" },
   ],
   navRight: [
-    { label: "About Us", href: "#" },
-    { label: "Ring Guide", href: "#" },
+    { label: "Über uns", href: "#" },
+    { label: "Ringratgeber", href: "#" },
   ],
 } as const;

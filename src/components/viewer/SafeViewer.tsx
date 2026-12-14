@@ -9,7 +9,7 @@ import { ShapeIcon } from "@/components/configurator/controls";
 // The 3D viewer needs WebGL and is loaded in the browser only.
 const RingViewer = dynamic(() => import("./RingViewer"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-sm text-muted">Loading 3D viewer…</div>,
+  loading: () => <div className="grid h-full place-items-center text-sm text-muted">3D-Ansicht wird geladen…</div>,
 });
 
 /** True when the browser can create a WebGL context at all. */
@@ -36,15 +36,15 @@ function Fallback({ onRetry, lost }: { onRetry: () => void; lost: boolean }) {
           <ShapeIcon id={modelId} className="size-14 text-ink/70" />
         </span>
         <p className="text-[15px] font-medium">
-          {lost ? "The 3D preview stopped." : "The 3D preview can't start in this browser."}
+          {lost ? "Die 3D-Vorschau wurde angehalten." : "Die 3D-Vorschau kann in diesem Browser nicht starten."}
         </p>
         <p className="text-sm text-muted">
           {lost
-            ? "The graphics card reset. You can keep configuring; your choices are saved."
-            : "3D graphics (WebGL) are turned off. Open this page in Chrome, Safari or Firefox with hardware acceleration enabled. You can still configure and order your ring."}
+            ? "Die Grafikkarte wurde zurückgesetzt. Sie können weiter konfigurieren; Ihre Auswahl bleibt erhalten."
+            : "3D-Grafik (WebGL) ist ausgeschaltet. Öffnen Sie diese Seite in Chrome, Safari oder Firefox mit aktivierter Hardwarebeschleunigung. Sie können Ihren Ring trotzdem konfigurieren und bestellen."}
         </p>
         <button type="button" onClick={onRetry} className="rounded-full border border-line px-5 py-2.5 text-sm hover:border-neutral-400">
-          Try again
+          Erneut versuchen
         </button>
       </div>
     </div>

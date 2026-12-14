@@ -27,16 +27,16 @@ export class ImageError extends Error {}
 
 /** Checks that the bytes are a PNG of a sensible size; returns its dimensions. */
 export function checkPng(bytes: Uint8Array) {
-  if (bytes.length > MAX_IMAGE_BYTES) throw new ImageError("The image is too large (4 MB at most).");
+  if (bytes.length > MAX_IMAGE_BYTES) throw new ImageError("Das Bild ist zu groß (höchstens 4 MB).");
   if (bytes.length < 33 || PNG_SIGNATURE.some((b, i) => bytes[i] !== b)) {
-    throw new ImageError("Please upload a PNG, JPG or WebP image.");
+    throw new ImageError("Bitte laden Sie ein PNG-, JPG- oder WebP-Bild hoch.");
   }
   // The IHDR chunk follows the signature: width and height as big-endian uint32.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint32(16);
   const height = view.getUint32(20);
   if (!width || !height || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE) {
-    throw new ImageError("The image dimensions are not supported.");
+    throw new ImageError("Die Bildabmessungen werden nicht unterstützt.");
   }
   return { width, height };
 }
@@ -119,7 +119,7 @@ async function uploadToShopifyFiles(bytes: Uint8Array, name: string): Promise<st
     `mutation Create($files: [FileCreateInput!]!) {
       fileCreate(files: $files) { files { id } userErrors { message } }
     }`,
-    { files: [{ originalSource: target.resourceUrl, contentType: "IMAGE", alt: "Ring face engraving" }] },
+    { files: [{ originalSource: target.resourceUrl, contentType: "IMAGE", alt: "Gravur Ringkopf" }] },
   );
   const id = created.fileCreate.files[0]?.id;
   if (!id) throw new Error(created.fileCreate.userErrors.map(e => e.message).join("; "));

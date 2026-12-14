@@ -52,7 +52,7 @@ export function defaultsFor(modelId: ModelId, from?: RingConfiguration): RingCon
   const m = MODELS[modelId];
   return {
     modelId,
-    coatingId: from?.coatingId ?? "gold-18k",
+    coatingId: from?.coatingId ?? "palladium",
     finish: { ...m.defaultFinish },
     inlayId: m.hasInlay ? INLAYS[0].id : null,
     stoneId: m.hasStones ? STONES[0].id : null,

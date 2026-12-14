@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = configurationSchema.safeParse(body?.configuration);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid configuration" }, { status: 400 });
+    return NextResponse.json({ error: "Ungültige Konfiguration" }, { status: 400 });
   }
   if (!shopifyConfigured()) return NextResponse.json({ demo: true, cart: null });
 
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ demo: false, cart });
   } catch (err) {
-    const message = err instanceof CartError ? err.message : "Could not add to cart. Please try again.";
+    const message = err instanceof CartError ? err.message : "Konnte nicht in den Warenkorb gelegt werden. Bitte versuchen Sie es erneut.";
     if (!(err instanceof CartError)) console.error(err);
     return NextResponse.json({ error: message }, { status: 502 });
   }

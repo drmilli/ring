@@ -41,7 +41,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
         className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-[28px] bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-medium">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-neutral-100">
+          <button type="button" onClick={onClose} aria-label="Schließen" className="grid size-9 place-items-center rounded-full hover:bg-neutral-100">
             <X className="size-4" />
           </button>
         </div>
@@ -54,17 +54,17 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 function summaryRows(c: RingConfiguration) {
   const font = (id: string) => ENGRAVING_FONTS.find(f => f.id === id)?.label;
   const rows: [string, string][] = [
-    ["Model", `${MODELS[c.modelId].name}, ${MODELS[c.modelId].shape.toLowerCase()}`],
-    ["Coating", coatingById(c.coatingId).label],
-    ["Face finish", finishById(c.finish.face).label],
-    ["Band finish", finishById(c.finish.shank).label],
+    ["Modell", `${MODELS[c.modelId].name}, ${MODELS[c.modelId].shape}`],
+    ["Beschichtung", coatingById(c.coatingId).label],
+    ["Oberfläche Kopf", finishById(c.finish.face).label],
+    ["Oberfläche Ringschiene", finishById(c.finish.shank).label],
   ];
-  if (c.inlayId) rows.push(["Inlay", INLAYS.find(i => i.id === c.inlayId)!.label]);
-  if (c.stoneId) rows.push(["Stones", STONES.find(s => s.id === c.stoneId)!.label]);
-  rows.push(["Size", `${c.size} (${innerDiameterMm(c.size).toFixed(1)} mm inner diameter)`]);
-  if (c.engraving.face.image) rows.push(["Engraving, face", `Your image${c.engraving.face.image.invert ? " (inverted)" : ""}`]);
-  if (c.engraving.face.text.trim()) rows.push(["Engraving, face", `“${c.engraving.face.text}” · ${font(c.engraving.face.font)}`]);
-  if (c.engraving.band.text.trim()) rows.push(["Engraving, outside band", `“${c.engraving.band.text}” · ${font(c.engraving.band.font)}`]);
+  if (c.inlayId) rows.push(["Einlage", INLAYS.find(i => i.id === c.inlayId)!.label]);
+  if (c.stoneId) rows.push(["Steine", STONES.find(s => s.id === c.stoneId)!.label]);
+  rows.push(["Größe", `${c.size} (${innerDiameterMm(c.size).toFixed(1).replace(".", ",")} mm Innendurchmesser)`]);
+  if (c.engraving.face.image) rows.push(["Gravur, Kopf", `Ihr Bild${c.engraving.face.image.invert ? " (invertiert)" : ""}`]);
+  if (c.engraving.face.text.trim()) rows.push(["Gravur, Kopf", `„${c.engraving.face.text}“ · ${font(c.engraving.face.font)}`]);
+  if (c.engraving.band.text.trim()) rows.push(["Gravur, außen auf der Schiene", `„${c.engraving.band.text}“ · ${font(c.engraving.band.font)}`]);
   return rows;
 }
 
@@ -76,23 +76,23 @@ function SaveLoadDialog({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     persist([{ id: crypto.randomUUID(), savedAt: new Date().toISOString(), code: encodeConfiguration(config) }, ...items].slice(0, 20));
-    notify("Design saved on this device.");
+    notify("Design auf diesem Gerät gespeichert.");
   };
   const copy = async () => {
     await navigator.clipboard.writeText(shareUrl(config));
-    notify("Share link copied.");
+    notify("Link zum Teilen kopiert.");
   };
 
   return (
-    <Dialog title="Save / Load" onClose={onClose}>
+    <Dialog title="Speichern / Laden" onClose={onClose}>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={save} className="rounded-full bg-ink px-4 py-3 text-sm text-white">Save this design</button>
+        <button type="button" onClick={save} className="rounded-full bg-ink px-4 py-3 text-sm text-white">Design speichern</button>
         <button type="button" onClick={copy} className="inline-flex items-center justify-center gap-2 rounded-full border border-line px-4 py-3 text-sm">
-          <Link2 className="size-4" /> Copy share link
+          <Link2 className="size-4" /> Link kopieren
         </button>
       </div>
-      <h3 className="mb-2 mt-6 text-sm text-muted">Saved on this device</h3>
-      {items.length === 0 && <p className="text-sm text-neutral-500">No saved designs yet.</p>}
+      <h3 className="mb-2 mt-6 text-sm text-muted">Auf diesem Gerät gespeichert</h3>
+      {items.length === 0 && <p className="text-sm text-neutral-500">Noch keine gespeicherten Designs.</p>}
       <ul className="divide-y divide-neutral-100">
         {items.map(item => {
           const c = decodeConfiguration(item.code);
@@ -101,11 +101,11 @@ function SaveLoadDialog({ onClose }: { onClose: () => void }) {
             <li key={item.id} className="flex items-center gap-3 py-3">
               <ShapeIcon id={c.modelId} className="size-8 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{c.modelId} · {coatingById(c.coatingId).label}</p>
+                <p className="text-sm font-medium">{MODELS[c.modelId].name} · {coatingById(c.coatingId).label}</p>
                 <p className="text-xs text-muted">{new Date(item.savedAt).toLocaleString(site.locale)}</p>
               </div>
-              <button type="button" onClick={() => { load(c); onClose(); }} className="rounded-full border border-line px-3 py-1.5 text-sm">Load</button>
-              <button type="button" aria-label="Delete" onClick={() => persist(items.filter(i => i.id !== item.id))}
+              <button type="button" onClick={() => { load(c); onClose(); }} className="rounded-full border border-line px-3 py-1.5 text-sm">Laden</button>
+              <button type="button" aria-label="Löschen" onClick={() => persist(items.filter(i => i.id !== item.id))}
                 className="grid size-8 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100"><Trash2 className="size-4" /></button>
             </li>
           );
@@ -120,7 +120,7 @@ function DetailDialog({ prices, onClose }: { prices: PriceTable; onClose: () => 
   const p = priceOf(config, prices);
   const fmt = (n?: number) => formatPrice(n, prices.currency, site.locale);
   return (
-    <Dialog title="Ring detail" onClose={onClose}>
+    <Dialog title="Ringdetails" onClose={onClose}>
       <dl className="divide-y divide-neutral-100 text-sm">
         {summaryRows(config).map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>
@@ -129,9 +129,9 @@ function DetailDialog({ prices, onClose }: { prices: PriceTable; onClose: () => 
       <dl className="mt-4 space-y-1.5 rounded-2xl bg-neutral-50 p-4 text-sm">
         <div className="flex justify-between"><dt>Ring</dt><dd>{fmt(p.ring)}</dd></div>
         {engravedZones(config).length > 0 && (
-          <div className="flex justify-between"><dt>Engraving × {engravedZones(config).length}</dt><dd>{fmt(p.engraving)}</dd></div>
+          <div className="flex justify-between"><dt>Gravur × {engravedZones(config).length}</dt><dd>{fmt(p.engraving)}</dd></div>
         )}
-        <div className="flex justify-between border-t border-neutral-200 pt-2 text-base font-medium"><dt>Total</dt><dd>{fmt(p.total)}</dd></div>
+        <div className="flex justify-between border-t border-neutral-200 pt-2 text-base font-medium"><dt>Gesamt</dt><dd>{fmt(p.total)}</dd></div>
       </dl>
     </Dialog>
   );
@@ -161,19 +161,19 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
       </div>
 
       <div className="flex flex-wrap gap-2 lg:ml-6 max-sm:order-last max-sm:grid max-sm:w-full max-sm:grid-cols-3">
-        <button type="button" onClick={reset} className={cx(outline, "border-dashed")}><RotateCcw className="size-4 shrink-0" /> Reset</button>
-        <button type="button" onClick={() => setDialog("save")} className={outline}><Download className="size-4 shrink-0" /> Save/Load</button>
-        <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4 shrink-0" /> Ring Detail</button>
+        <button type="button" onClick={reset} className={cx(outline, "border-dashed")}><RotateCcw className="size-4 shrink-0" /> Zurücksetzen</button>
+        <button type="button" onClick={() => setDialog("save")} className={outline}><Download className="size-4 shrink-0" /> Speichern</button>
+        <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4 shrink-0" /> Details</button>
       </div>
 
       <div className="flex w-full items-center justify-between gap-5 sm:ml-auto sm:w-auto">
         <button type="button" disabled={busy || p.total === undefined}
           onClick={() => add(config, p.total, prices.currency)}
           className="inline-flex items-center gap-3 rounded-full bg-ink px-7 py-4 text-[15px] text-white transition hover:bg-neutral-800 disabled:opacity-50 max-sm:order-last max-sm:px-5 max-sm:py-3">
-          {busy ? "Adding…" : "Add to Cart"} <ShoppingBag className="size-4" />
+          {busy ? "Wird hinzugefügt…" : "In den Warenkorb"} <ShoppingBag className="size-4" />
         </button>
         <div className="text-right max-sm:text-left">
-          <p className="text-sm text-muted max-sm:text-xs">Total price</p>
+          <p className="text-sm text-muted max-sm:text-xs">Gesamtpreis</p>
           <p className="text-3xl font-semibold tracking-tight max-sm:text-2xl">{formatPrice(p.total, prices.currency, site.locale)}</p>
         </div>
       </div>
@@ -199,7 +199,7 @@ export function Toast() {
       className={cx("fixed bottom-6 max-lg:bottom-40 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink px-6 py-3.5 text-sm text-white shadow-xl transition",
         visible ? "opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
       {toast.message}
-      {toast.href && <a href={toast.href} className="rounded-full bg-accent px-3 py-1 font-medium text-ink">Checkout</a>}
+      {toast.href && <a href={toast.href} className="rounded-full bg-accent px-3 py-1 font-medium text-ink">Zur Kasse</a>}
     </div>
   );
 }

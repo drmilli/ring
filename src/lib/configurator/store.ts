@@ -7,12 +7,12 @@ import { DEFAULT_CONFIGURATION, defaultsFor, type RingConfiguration } from "./co
 export type StepId = "model" | "metal" | "inlay" | "stones" | "engraving" | "size";
 
 export const STEPS: { id: StepId; label: string; available: (m: ModelId) => boolean }[] = [
-  { id: "model", label: "Model", available: () => true },
-  { id: "metal", label: "Precious Metals", available: () => true },
-  { id: "inlay", label: "Inlay", available: m => MODELS[m].hasInlay },
-  { id: "stones", label: "Stone Settings", available: m => MODELS[m].hasStones },
-  { id: "engraving", label: "Engraving", available: () => true },
-  { id: "size", label: "Ring Size", available: () => true },
+  { id: "model", label: "Modell", available: () => true },
+  { id: "metal", label: "Edelmetall", available: () => true },
+  { id: "inlay", label: "Einlage", available: m => MODELS[m].hasInlay },
+  { id: "stones", label: "Steinbesatz", available: m => MODELS[m].hasStones },
+  { id: "engraving", label: "Gravur", available: () => true },
+  { id: "size", label: "Ringgröße", available: () => true },
 ];
 
 export type CameraView = "three" | "face" | "side" | "band";
