@@ -14,6 +14,8 @@ docs.md section 5.2:
       EngravingArea_Face    optional, transparent UV-mapped quad just above the face
       EngravingArea_FaceImage optional, the whole flat face, for uploaded images
       EngravingArea_Band    transparent UV-mapped strip just outside the band
+      EngravingArea_Right   transparent strip on the outside of the shank, right (+X)
+      EngravingArea_Left    transparent strip on the outside of the shank, left (-X)
 
 Shapes are approximations taken from the turntable reference videos. The real
 dimensions are still an open question (docs.md section 16), so the numbers in RINGS
@@ -614,16 +616,60 @@ def face_image_area(model, spec, n=160):
     return (p, np.tile([0.0, 1.0, 0.0], (len(p), 1)), f, uv), extras
 
 
-def band_engraving_area(spec):
+def outer_radius(spec, theta):
+    """Distance from the finger axis to the outside of the metal, at z = 0."""
+    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
+    lo, hi = R_IN + 1.0, R_IN + 15.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        inside = fn(np.array([mid * math.cos(theta)]), np.array([mid * math.sin(theta)]), np.array([0.0]))[0] < 0
+        lo, hi = (mid, hi) if inside else (lo, mid)
+    return lo
+
+
+def shank_half_width(spec, theta):
+    """Half the width of the ring (along the finger) just under its outer surface."""
+    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
+    r = outer_radius(spec, theta) - 0.4
+    x, y = np.array([r * math.cos(theta)]), np.array([r * math.sin(theta)])
+    lo, hi = 0.0, 20.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if fn(x, y, np.array([mid]))[0] < 0 else (lo, mid)
+    return lo
+
+
+# The side strips run up the outside of the shank from just above the band
+# strip towards the head. Angles are around the finger axis from +X, upwards.
+SIDE_AREA_DEG = (-30, 35)
+
+
+def side_engraving_area(spec, side):
+    """A strip on the outside of the shank on the right (+X, side=1) or left
+    (-X, side=-1). Seen from that side, the text runs along the shank: upwards on
+    the right and downwards on the left, with the tops of the letters towards the
+    front (+Z) on both."""
+    a0, a1 = (math.radians(a) for a in SIDE_AREA_DEG)
+    th = (a0, a1) if side > 0 else (math.pi - a1, math.pi - a0)
+    # The shank narrows towards the bottom: fit the strip to its narrowest end.
+    hz = shank_half_width(spec, a0) - spec.get("rb", RB) - 0.3
+    return band_engraving_area(spec, th, hz)
+
+
+def band_engraving_area(spec, th=None, hz=None):
     """A strip on the outside of the band, centred on the bottom of the ring and
     following the band's real outer surface (its crown and taper), lifted just
     off it. u runs along +X (left to right seen from below the front of the ring),
     v runs from the front edge (+Z) to the back, so the text reads normally from
-    below the front."""
+    below the front. th = (start, end) angles and hz = half-height place the
+    strip elsewhere around the ring."""
     fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    hz = spec.get("band_w", BAND_W) / 2 - spec.get("rb", RB) - 0.3
+    if hz is None:
+        hz = spec.get("band_w", BAND_W) / 2 - spec.get("rb", RB) - 0.3
     span = math.radians(BAND_AREA_DEG)
-    th = np.linspace(-math.pi / 2 - span, -math.pi / 2 + span, 97)
+    if th is None:
+        th = (-math.pi / 2 - span, -math.pi / 2 + span)
+    th = np.linspace(th[0], th[1], 97)
     zs = np.linspace(-hz, hz, 9)
     T, Zg = np.meshgrid(th, zs, indexing="ij")
     T, Zg = T.ravel(), Zg.ravel()
@@ -810,6 +856,10 @@ def build(model):
                                       extras=full[1]))
     children.append(glb.mesh_node("EngravingArea_Band", *band_engraving_area(spec),
                                   "Engraving_Placeholder"))
+    children.append(glb.mesh_node("EngravingArea_Right", *side_engraving_area(spec, 1),
+                                  "Engraving_Placeholder"))
+    children.append(glb.mesh_node("EngravingArea_Left", *side_engraving_area(spec, -1),
+                                  "Engraving_Placeholder"))
 
     extras = {
         "modelId": model,
@@ -817,13 +867,15 @@ def build(model):
         "units": "metres",
         "ringSize": "US 8",
         "capabilities": {
-            "engravingZones": (["face"] if area else []) + ["band"],
+            "engravingZones": (["face"] if area else []) + ["band", "left", "right"],
             "hasInlay": "inlay" in spec,
             "hasStones": stones is not None,
             "defaultFinish": finish,
         },
         "uv": "EngravingArea_Face: u along +X, v along +Z. "
-              "EngravingArea_Band: on the outside of the band, u along +X, v from +Z to -Z.",
+              "EngravingArea_Band: on the outside of the band, u along +X, v from +Z to -Z. "
+              "EngravingArea_Right/Left: on the outside of the shank at +X/-X, u along the shank "
+              "(upwards on the right, downwards on the left), v from +Z to -Z.",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"{model}.glb"

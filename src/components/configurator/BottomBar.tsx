@@ -64,7 +64,9 @@ function summaryRows(c: RingConfiguration) {
   rows.push(["Größe", `${c.size} (${innerDiameterMm(c.size).toFixed(1).replace(".", ",")} mm Innendurchmesser)`]);
   if (c.engraving.face.image) rows.push(["Gravur, Kopf", `Ihr Bild${c.engraving.face.image.invert ? " (invertiert)" : ""}`]);
   if (c.engraving.face.text.trim()) rows.push(["Gravur, Kopf", `„${c.engraving.face.text}“ · ${font(c.engraving.face.font)}`]);
-  if (c.engraving.band.text.trim()) rows.push(["Gravur, außen auf der Schiene", `„${c.engraving.band.text}“ · ${font(c.engraving.band.font)}`]);
+  if (c.engraving.band.text.trim()) rows.push(["Gravur, unten", `„${c.engraving.band.text}“ · ${font(c.engraving.band.font)}`]);
+  if (c.engraving.left.text.trim()) rows.push(["Gravur, links", `„${c.engraving.left.text}“ · ${font(c.engraving.left.font)}`]);
+  if (c.engraving.right.text.trim()) rows.push(["Gravur, rechts", `„${c.engraving.right.text}“ · ${font(c.engraving.right.font)}`]);
   return rows;
 }
 

@@ -18,6 +18,8 @@ const VIEWS: Record<CameraView, { azimuth: number; polar: number }> = {
   face: { azimuth: 0, polar: 30 },
   side: { azimuth: 90, polar: 85 },
   band: { azimuth: 0, polar: 150 }, // from below, onto the outside of the band
+  right: { azimuth: 90, polar: 95 }, // onto the outside of the shank
+  left: { azimuth: -90, polar: 95 },
 };
 
 const rad = THREE.MathUtils.degToRad;

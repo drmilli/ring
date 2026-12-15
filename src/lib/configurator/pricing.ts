@@ -1,5 +1,5 @@
 import {
-  COATINGS, DEMO_ENGRAVING_PRICE, MODELS, MODEL_IDS, type ModelId,
+  COATINGS, DEMO_ENGRAVING_PRICE, ENGRAVING_ZONES, MODELS, MODEL_IDS, type ModelId,
 } from "@/data/catalog";
 import { isEngraved, type RingConfiguration } from "./configuration";
 
@@ -23,7 +23,7 @@ export function demoPriceTable(currency: string): PriceTable {
 }
 
 export function engravedZones(c: RingConfiguration) {
-  return (["face", "band"] as const).filter(z => isEngraved(c.engraving[z]));
+  return ENGRAVING_ZONES.filter(z => isEngraved(c.engraving[z]));
 }
 
 export function priceOf(c: RingConfiguration, table: PriceTable) {

@@ -2,7 +2,7 @@
 
 import { ArrowUpRight } from "lucide-react";
 import {
-  COATINGS, COATING_FAMILIES, ENGRAVING_FONTS, ENGRAVING_LIMITS, FINISHES, INLAYS, MODELS, MODEL_IDS,
+  COATINGS, COATING_FAMILIES, ENGRAVING_FONTS, ENGRAVING_ZONES, ENGRAVING_LIMITS, FINISHES, INLAYS, MODELS, MODEL_IDS,
   SIZES, STONES, coatingById, innerDiameterMm, type EngravingZone, type FinishId,
 } from "@/data/catalog";
 import { site } from "@/config/site";
@@ -12,6 +12,14 @@ import { useConfigurator } from "@/lib/configurator/store";
 import { Card, Chip, Select, Swatch, cx } from "@/components/ui";
 import { ModelCard } from "./controls";
 import { FaceImageUpload } from "./FaceImageUpload";
+
+const ZONE_LABELS: Record<EngravingZone, string> = { face: "Kopf", band: "Unten", left: "Links", right: "Rechts" };
+const ZONE_HINTS: Record<EngravingZone, string> = {
+  face: "",
+  band: "Außen auf der Ringschiene, unter dem Finger.",
+  left: "Außen auf der linken Seite der Ringschiene.",
+  right: "Außen auf der rechten Seite der Ringschiene.",
+};
 
 const fmt = (n: number | undefined, prices: PriceTable) => formatPrice(n, prices.currency, site.locale);
 
@@ -130,12 +138,12 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
 
   return (
     <Card title="Gravur" aside={`+ ${fmt(prices.engraving, prices)} je Gravur`}>
-      <div className="mb-5 grid grid-cols-2 rounded-full bg-neutral-100 p-1">
-        {(["face", "band"] as EngravingZone[]).map(z => (
+      <div className="mb-5 grid grid-cols-4 rounded-full bg-neutral-100 p-1">
+        {ENGRAVING_ZONES.map(z => (
           <button key={z} type="button" disabled={!zones.includes(z)} onClick={() => setZone(z)}
             className={cx("rounded-full py-2.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-35",
               z === zone ? "bg-ink text-white" : "text-neutral-600")}>
-            {z === "face" ? "Auf dem Kopf" : "Außen auf der Schiene"}
+            {ZONE_LABELS[z]}
             {isEngraved(config.engraving[z]) && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-ok align-middle" />}
           </button>
         ))}
@@ -150,13 +158,11 @@ export function EngravingPanel({ prices }: { prices: PriceTable }) {
           value={line.text}
           maxLength={limit}
           onChange={e => setEngraving(zone, { text: e.target.value.replace(/[^\p{L}\p{N} .,&+\-'♥]/gu, "") })}
-          placeholder="Für immer 03.12.2026"
+          placeholder={zone === "band" ? "Für immer 03.12.2026" : "A + M 2026"}
           className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-lg outline-none focus:border-ink"
         />
       </label>
-      {!zones.includes("face") && (
-        <p className="mt-2 text-sm text-muted">Dieses Modell wird außen auf der Ringschiene graviert.</p>
-      )}
+      <p className="mt-2 text-sm text-muted">{ZONE_HINTS[zone]}</p>
 
       <p className="mb-2 mt-5 text-xs uppercase tracking-wider text-muted">Schriftart</p>
       <div className="grid grid-cols-3 gap-2">

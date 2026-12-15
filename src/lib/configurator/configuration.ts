@@ -33,6 +33,9 @@ export const configurationSchema = z
     engraving: z.object({
       face: engravingLine("face").extend({ image: faceImage.nullable().default(null) }),
       band: engravingLine("band"),
+      // Added later: designs saved before then have no side engravings.
+      left: engravingLine("left").default({ text: "", font: "serif" }),
+      right: engravingLine("right").default({ text: "", font: "serif" }),
     }),
   })
   .superRefine((c, ctx) => {
@@ -62,6 +65,8 @@ export function defaultsFor(modelId: ModelId, from?: RingConfiguration): RingCon
         ? { ...(from?.engraving.face ?? { font: "serif", image: null }), text: "" }
         : { text: "", font: from?.engraving.face.font ?? "serif", image: null },
       band: from?.engraving.band ?? { text: "", font: "serif" },
+      left: from?.engraving.left ?? { text: "", font: "serif" },
+      right: from?.engraving.right ?? { text: "", font: "serif" },
     },
   };
 }

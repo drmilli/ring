@@ -53,8 +53,13 @@ function attributesFor(c: RingConfiguration, origin: string) {
     attrs.push({ key: "Schriftart (Kopf)", value: fontLabel(c.engraving.face.font) });
   }
   if (c.engraving.band.text.trim()) {
-    attrs.push({ key: "Gravur (außen auf der Schiene)", value: c.engraving.band.text.trim() });
-    attrs.push({ key: "Schriftart (außen auf der Schiene)", value: fontLabel(c.engraving.band.font) });
+    attrs.push({ key: "Gravur (unten)", value: c.engraving.band.text.trim() });
+    attrs.push({ key: "Schriftart (unten)", value: fontLabel(c.engraving.band.font) });
+  }
+  for (const [zone, name] of [["left", "links"], ["right", "rechts"]] as const) {
+    if (!c.engraving[zone].text.trim()) continue;
+    attrs.push({ key: `Gravur (${name})`, value: c.engraving[zone].text.trim() });
+    attrs.push({ key: `Schriftart (${name})`, value: fontLabel(c.engraving[zone].font) });
   }
   attrs.push({ key: "_configuration", value: encodeConfiguration(c) });
   return attrs;
@@ -75,7 +80,7 @@ export async function addConfiguredRing(c: RingConfiguration, origin: string, ca
     lines.push({
       merchandiseId: engravingVariant.id,
       quantity: zones.length,
-      attributes: [{ key: "Für", value: `${MODELS[c.modelId].name}, ${zones.map(z => (z === "face" ? "Kopf" : "Ringschiene")).join(" + ")}` }],
+      attributes: [{ key: "Für", value: `${MODELS[c.modelId].name}, ${zones.map(z => ({ face: "Kopf", band: "unten", left: "links", right: "rechts" })[z]).join(" + ")}` }],
     });
   }
 

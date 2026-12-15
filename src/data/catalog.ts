@@ -12,7 +12,9 @@ export const MODEL_IDS = [
 export type ModelId = (typeof MODEL_IDS)[number];
 
 export type FinishId = "polished" | "satin" | "matte" | "brushed";
-export type EngravingZone = "face" | "band";
+/** face: the head; band: under the ring; left/right: the outside of the shank. */
+export type EngravingZone = "face" | "band" | "left" | "right";
+export const ENGRAVING_ZONES: EngravingZone[] = ["face", "band", "left", "right"];
 
 export interface RingModel {
   id: ModelId;
@@ -40,7 +42,7 @@ const model = (
   shape,
   hasInlay: false,
   hasStones: false,
-  engravingZones: ["face", "band"],
+  engravingZones: ["face", "band", "left", "right"],
   defaultFinish: { face: "polished", shank: "polished" },
   shopifyHandle: `signet-${id.toLowerCase()}`,
   demoPrice,
@@ -132,7 +134,7 @@ export const ENGRAVING_FONTS = [
 ] as const;
 export type EngravingFontId = (typeof ENGRAVING_FONTS)[number]["id"];
 
-export const ENGRAVING_LIMITS: Record<EngravingZone, number> = { face: 6, band: 20 };
+export const ENGRAVING_LIMITS: Record<EngravingZone, number> = { face: 6, band: 20, left: 12, right: 12 };
 export const DEMO_ENGRAVING_PRICE = 25;
 /** Shopify product handle for the engraving service, added as its own cart line. */
 export const ENGRAVING_HANDLE = "engraving";

@@ -45,7 +45,7 @@ function useMaterials() {
       // Faceted stones as bright mirrors. Real refraction (transmission) costs a
       // full extra render pass every frame, too much for weaker graphics chips.
       stone: new THREE.MeshStandardMaterial({ metalness: 0.85, roughness: 0.02, envMapIntensity: 2.2 }),
-      engraving: { face: engraving(), band: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
+      engraving: { face: engraving(), band: engraving(), left: engraving(), right: engraving() } as Record<EngravingZone, THREE.MeshStandardMaterial>,
       // Uploaded face images cover the whole face (EngravingArea_FaceImage).
       faceImage: engraving(),
     };
@@ -127,6 +127,8 @@ export function RingModel() {
         case "Stones": o.material = mats.stone; break;
         case "EngravingArea_Face": o.material = mats.engraving.face; areas.face = o; break;
         case "EngravingArea_Band": o.material = mats.engraving.band; areas.band = o; break;
+        case "EngravingArea_Left": o.material = mats.engraving.left; areas.left = o; break;
+        case "EngravingArea_Right": o.material = mats.engraving.right; areas.right = o; break;
         case "EngravingArea_FaceImage": o.material = mats.faceImage; areas.faceImage = o; break;
       }
     });
@@ -159,6 +161,8 @@ export function RingModel() {
     fullFace ? undefined : face.image);
   useEngravingTexture(areas.faceImage, mats.faceImage, "", face.font, ink, invalidate, face.image, true);
   useEngravingTexture(areas.band, mats.engraving.band, config.engraving.band.text, config.engraving.band.font, ink, invalidate);
+  useEngravingTexture(areas.left, mats.engraving.left, config.engraving.left.text, config.engraving.left.font, ink, invalidate);
+  useEngravingTexture(areas.right, mats.engraving.right, config.engraving.right.text, config.engraving.right.font, ink, invalidate);
 
   return <primitive object={root} scale={RING_SCALE} />;
 }

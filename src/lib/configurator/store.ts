@@ -15,7 +15,7 @@ export const STEPS: { id: StepId; label: string; available: (m: ModelId) => bool
   { id: "size", label: "Ringgröße", available: () => true },
 ];
 
-export type CameraView = "three" | "face" | "side" | "band";
+export type CameraView = "three" | "face" | "side" | "band" | "left" | "right";
 
 interface ConfiguratorState {
   config: RingConfiguration;
@@ -57,7 +57,7 @@ export const useConfigurator = create<ConfiguratorState>((set, get) => ({
 
   setStep: step => {
     set({ step });
-    if (step === "engraving") get().requestView(get().engravingZone === "face" ? "face" : "band");
+    if (step === "engraving") get().requestView(get().engravingZone);
     else if (step === "stones" || step === "inlay") get().requestView("face");
     else get().requestView("three");
   },
@@ -77,7 +77,7 @@ export const useConfigurator = create<ConfiguratorState>((set, get) => ({
   setSize: size => set(s => ({ config: { ...s.config, size } })),
   setEngravingZone: engravingZone => {
     set({ engravingZone });
-    get().requestView(engravingZone === "face" ? "face" : "band");
+    get().requestView(engravingZone);
   },
   setEngraving: (zone, patch) =>
     set(s => ({
