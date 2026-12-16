@@ -10,7 +10,7 @@ const script = Great_Vibes({ subsets: ["latin", "latin-ext"], weight: "400", var
 
 export const metadata: Metadata = {
   title: `Ringkonfigurator · ${site.brand} ${site.tagline}`,
-  description: "Gestalten Sie Ihren Siegelring in 3D: Modell, Edelmetall, Oberfläche, Gravur und Größe wählen.",
+  description: "Gestalten Sie Ihren Siegelring in 3D: Modell, Gravur, Größe, Beschichtung und Oberfläche wählen.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

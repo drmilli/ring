@@ -627,33 +627,67 @@ def outer_radius(spec, theta):
     return lo
 
 
-def shank_half_width(spec, theta):
-    """Half the width of the ring (along the finger) just under its outer surface."""
+# The side areas run up the outside of the shank from just above the band
+# strip towards the head. Angles are around the finger axis from +X, upwards.
+SIDE_AREA_DEG = (-25, 38)
+
+
+def shank_side_half_width(spec, theta):
+    """Half the width of the shank (along the finger) that is flat enough to
+    engrave: measured halfway through the metal, less the edge rounding."""
     fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    r = outer_radius(spec, theta) - 0.4
+    r = (R_IN + outer_radius(spec, theta)) / 2
     x, y = np.array([r * math.cos(theta)]), np.array([r * math.sin(theta)])
     lo, hi = 0.0, 20.0
     for _ in range(40):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if fn(x, y, np.array([mid]))[0] < 0 else (lo, mid)
-    return lo
+    return lo - spec.get("rb", RB) - 0.3
 
 
-# The side strips run up the outside of the shank from just above the band
-# strip towards the head. Angles are around the finger axis from +X, upwards.
-SIDE_AREA_DEG = (-30, 35)
-
-
-def side_engraving_area(spec, side):
-    """A strip on the outside of the shank on the right (+X, side=1) or left
-    (-X, side=-1). Seen from that side, the text runs along the shank: upwards on
-    the right and downwards on the left, with the tops of the letters towards the
-    front (+Z) on both."""
+def side_engraving_area(spec, side, n=73, rows=13):
+    """The outside of the shank on the right (+X, side=1) or left (-X, side=-1),
+    following the shank's outline: narrow near the bottom, wider towards the head.
+    UVs are undistorted: u is distance along the shank, v is distance along the
+    finger, both over the area's bounding size (extras sizeMm), so an image keeps
+    its proportions and the mesh outline trims it. u runs upwards on the right and
+    downwards on the left, and v from the front (+Z) to the back, so a picture
+    turned a quarter (clockwise on the right, anticlockwise on the left) stands
+    upright when the ring is seen from that side, head up."""
+    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
     a0, a1 = (math.radians(a) for a in SIDE_AREA_DEG)
-    th = (a0, a1) if side > 0 else (math.pi - a1, math.pi - a0)
-    # The shank narrows towards the bottom: fit the strip to its narrowest end.
-    hz = shank_half_width(spec, a0) - spec.get("rb", RB) - 0.3
-    return band_engraving_area(spec, th, hz)
+    th = np.linspace(a0, a1, n) if side > 0 else np.linspace(math.pi - a1, math.pi - a0, n)
+    hz = np.array([shank_side_half_width(spec, t) for t in th])
+    HZ = hz.max()
+    T = np.repeat(th, rows)
+    Zg = (hz[:, None] * np.linspace(-1, 1, rows)[None, :]).ravel()
+    d = np.stack([np.cos(T), np.sin(T), np.zeros_like(T)], 1)
+    lo = np.full(len(T), R_IN + 1.0)
+    hi = np.full(len(T), R_IN + 15.0)
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        q = d * mid[:, None]
+        inside = fn(q[:, 0], q[:, 1], Zg) < 0
+        lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
+    p = d * lo[:, None]
+    p[:, 2] = Zg
+    nrm = gradient(fn, p)
+    p = p + nrm * 0.03
+    # Distance along the shank, measured on its centre line.
+    centre = p.reshape(n, rows, 3)[:, rows // 2]
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(centre, axis=0), axis=1))])
+    L = along[-1]
+    uv = np.stack([np.repeat(along / L, rows), (HZ - Zg) / (2 * HZ)], 1)
+    f = []
+    for i in range(n - 1):
+        for j in range(rows - 1):
+            a, b, c, e = i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j
+            f += [(a, b, c), (a, c, e)]
+    f = np.array(f)
+    # fit: the share of the area's width (along the finger) that is metal at its
+    # middle, so a new picture is sized to show whole there.
+    extras = {"sizeMm": [round(L, 3), round(2 * HZ, 3)], "fit": [1, round(float(hz[n // 2] / HZ), 3)]}
+    return (p, nrm, orient_to(p, f, nrm[f].mean(axis=1)), uv), extras
 
 
 def band_engraving_area(spec, th=None, hz=None):
@@ -856,10 +890,9 @@ def build(model):
                                       extras=full[1]))
     children.append(glb.mesh_node("EngravingArea_Band", *band_engraving_area(spec),
                                   "Engraving_Placeholder"))
-    children.append(glb.mesh_node("EngravingArea_Right", *side_engraving_area(spec, 1),
-                                  "Engraving_Placeholder"))
-    children.append(glb.mesh_node("EngravingArea_Left", *side_engraving_area(spec, -1),
-                                  "Engraving_Placeholder"))
+    for name, side in (("EngravingArea_Right", 1), ("EngravingArea_Left", -1)):
+        mesh, side_extras = side_engraving_area(spec, side)
+        children.append(glb.mesh_node(name, *mesh, "Engraving_Placeholder", extras=side_extras))
 
     extras = {
         "modelId": model,

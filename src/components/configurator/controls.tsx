@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, ArrowRight, ArrowUpDown } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { MODELS, MODEL_IDS, type ModelId } from "@/data/catalog";
+import { MODELS, type ModelId } from "@/data/catalog";
 import { STEPS, useConfigurator } from "@/lib/configurator/store";
 import { CheckBadge, cx } from "@/components/ui";
 
@@ -44,7 +44,7 @@ export function Scrubber({ orientation, value, min, max, onChange, label }: {
           horizontal ? "top-0 h-8 w-[124px]" : "left-0 h-[124px] w-8")}
         style={horizontal ? { left: `calc(${t} * (100% - 124px))` } : { top: `calc(${t} * (100% - 124px))` }}
       >
-        <span className="grid size-6 place-items-center rounded-full bg-accent">
+        <span className="grid size-6 place-items-center rounded-full bg-accent text-black">
           {horizontal ? <ArrowLeftRight className="size-3.5" /> : <ArrowUpDown className="size-3.5" />}
         </span>
       </div>
@@ -68,24 +68,18 @@ export function ShapeIcon({ id, className }: { id: ModelId; className?: string }
   return <svg viewBox="0 0 24 24" className={className} aria-hidden>{shape}</svg>;
 }
 
-export function ModelTabs() {
-  const modelId = useConfigurator(s => s.config.modelId);
-  const setModel = useConfigurator(s => s.setModel);
+/** Only the chosen ring stays visible during customization. */
+export function SelectedRing() {
+  const { config, modelSelected, step, setStep } = useConfigurator();
+  if (!modelSelected || step === "model") return null;
   return (
-    <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-      {MODEL_IDS.map(id => {
-        const active = id === modelId;
-        return (
-          <button key={id} type="button" onClick={() => setModel(id)} aria-pressed={active}
-            className={cx(
-              "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-3.5 text-[15px] transition max-sm:px-3.5 max-sm:py-2.5 max-sm:text-sm",
-              active ? "bg-ink text-white shadow-lg shadow-black/15" : "bg-white text-neutral-700 shadow-sm hover:shadow-md",
-            )}>
-            <ShapeIcon id={id} className="size-5" />
-            {MODELS[id].label}
-          </button>
-        );
-      })}
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/75 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <ShapeIcon id={config.modelId} className="size-7" />
+        <div><p className="text-sm font-medium">{MODELS[config.modelId].name}</p>
+          <p className="text-xs text-muted">Ringgröße {config.size}</p></div>
+      </div>
+      <button type="button" onClick={() => setStep("model")} className="text-sm underline underline-offset-4">Siegelring ändern</button>
     </div>
   );
 }
@@ -94,14 +88,15 @@ export function StepMenu({ className }: { className?: string }) {
   const step = useConfigurator(s => s.step);
   const setStep = useConfigurator(s => s.setStep);
   const modelId = useConfigurator(s => s.config.modelId);
+  const modelSelected = useConfigurator(s => s.modelSelected);
   return (
     <nav aria-label="Konfigurationsschritte" className={cx("flex gap-1", className)}>
       {STEPS.filter(s => s.available(modelId)).map(s => {
         const active = s.id === step;
         return (
-          <button key={s.id} type="button" onClick={() => setStep(s.id)} aria-current={active ? "step" : undefined}
+          <button key={s.id} type="button" onClick={() => setStep(s.id)} disabled={!modelSelected && s.id !== "size" && s.id !== "model"} aria-current={active ? "step" : undefined}
             className={cx(
-              "inline-flex shrink-0 items-center justify-end gap-3 rounded-full px-6 py-3 text-[15px] transition max-sm:gap-2 max-sm:px-4 max-sm:py-2.5 max-sm:text-sm",
+              "inline-flex shrink-0 items-center justify-end gap-3 rounded-full px-6 py-3 text-[15px] transition max-sm:gap-2 max-sm:px-4 max-sm:py-2.5 max-sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed",
               active ? "bg-white text-ink shadow-[0_8px_30px_rgba(0,0,0,0.06)] text-[17px] font-medium max-sm:text-sm" : "text-neutral-600 hover:text-ink",
             )}>
             {s.label}
@@ -114,8 +109,8 @@ export function StepMenu({ className }: { className?: string }) {
 }
 
 /** Model card used in the Model step. */
-export function ModelCard({ id, active, price, onClick }: {
-  id: ModelId; active: boolean; price: string; onClick: () => void;
+export function ModelCard({ id, active, onClick }: {
+  id: ModelId; active: boolean; onClick: () => void;
 }) {
   const m = MODELS[id];
   return (
@@ -125,8 +120,7 @@ export function ModelCard({ id, active, price, onClick }: {
       {active && <CheckBadge className="absolute right-2.5 top-2.5" />}
       <ShapeIcon id={id} className="size-8 text-ink" />
       <span className="text-sm font-medium leading-snug">{m.name}</span>
-      <span className="text-xs leading-snug text-muted">{id} · {m.shape}</span>
-      <span className="text-xs text-neutral-700">ab {price}</span>
+      <span className="text-xs text-muted">{id}</span>
     </button>
   );
 }

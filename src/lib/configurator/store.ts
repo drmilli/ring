@@ -7,12 +7,12 @@ import { DEFAULT_CONFIGURATION, defaultsFor, type RingConfiguration } from "./co
 export type StepId = "model" | "metal" | "inlay" | "stones" | "engraving" | "size";
 
 export const STEPS: { id: StepId; label: string; available: (m: ModelId) => boolean }[] = [
-  { id: "model", label: "Modell", available: () => true },
-  { id: "metal", label: "Edelmetall", available: () => true },
+  { id: "size", label: "Ringgröße", available: () => true },
+  { id: "model", label: "Siegelring", available: () => true },
   { id: "inlay", label: "Einlage", available: m => MODELS[m].hasInlay },
   { id: "stones", label: "Steinbesatz", available: m => MODELS[m].hasStones },
   { id: "engraving", label: "Gravur", available: () => true },
-  { id: "size", label: "Ringgröße", available: () => true },
+  { id: "metal", label: "Beschichtung", available: () => true },
 ];
 
 export type CameraView = "three" | "face" | "side" | "band" | "left" | "right";
@@ -20,6 +20,7 @@ export type CameraView = "three" | "face" | "side" | "band" | "left" | "right";
 interface ConfiguratorState {
   config: RingConfiguration;
   step: StepId;
+  modelSelected: boolean;
   engravingZone: EngravingZone;
   /** Bumped to ask the viewer to fly to a camera view. */
   cameraRequest: { view: CameraView; id: number };
@@ -32,7 +33,7 @@ interface ConfiguratorState {
   setStep: (s: StepId) => void;
   setModel: (m: ModelId) => void;
   setCoating: (id: string) => void;
-  setFinish: (zone: "face" | "shank", f: FinishId) => void;
+  setFinish: (f: FinishId) => void;
   setInlay: (id: string) => void;
   setStone: (id: string) => void;
   setSize: (s: number) => void;
@@ -48,7 +49,8 @@ interface ConfiguratorState {
 
 export const useConfigurator = create<ConfiguratorState>((set, get) => ({
   config: DEFAULT_CONFIGURATION,
-  step: "model",
+  step: "size",
+  modelSelected: false,
   engravingZone: "face",
   cameraRequest: { view: "three", id: 0 },
   autoRotate: false,
@@ -56,22 +58,25 @@ export const useConfigurator = create<ConfiguratorState>((set, get) => ({
   orbitCommand: { azimuth: 30, polar: 55, id: 0 },
 
   setStep: step => {
+    // Size and ring selection precede customization, including header shortcuts.
+    if (step !== "size" && step !== "model" && !get().modelSelected) return;
+    if (!STEPS.find(s => s.id === step)?.available(get().config.modelId)) return;
     set({ step });
     if (step === "engraving") get().requestView(get().engravingZone);
     else if (step === "stones" || step === "inlay") get().requestView("face");
     else get().requestView("three");
   },
-  setModel: modelId =>
-    set(s => {
-      // Keep the customer's coating, size and engraving; reset what the new model
-      // does not support (docs.md section 7).
-      const config = defaultsFor(modelId, s.config);
-      const zone = MODELS[modelId].engravingZones.includes(s.engravingZone) ? s.engravingZone : "band";
-      const step = STEPS.find(x => x.id === s.step)!.available(modelId) ? s.step : "model";
-      return { config, engravingZone: zone, step };
-    }),
+  setModel: modelId => {
+    // The model chooser is reached after the customer confirms their size.
+    if (get().step !== "model") return;
+    const config = defaultsFor(modelId, get().config);
+    const engravingZone = MODELS[modelId].engravingZones.includes(get().engravingZone) ? get().engravingZone : "band";
+    set({ config, engravingZone, modelSelected: true });
+    const next = STEPS.slice(2).find(s => s.available(modelId))!;
+    get().setStep(next.id);
+  },
   setCoating: coatingId => set(s => ({ config: { ...s.config, coatingId } })),
-  setFinish: (zone, f) => set(s => ({ config: { ...s.config, finish: { ...s.config.finish, [zone]: f } } })),
+  setFinish: finish => set(s => ({ config: { ...s.config, finish } })),
   setInlay: inlayId => set(s => ({ config: { ...s.config, inlayId } })),
   setStone: stoneId => set(s => ({ config: { ...s.config, stoneId } })),
   setSize: size => set(s => ({ config: { ...s.config, size } })),
@@ -94,9 +99,12 @@ export const useConfigurator = create<ConfiguratorState>((set, get) => ({
       orbitCommand: { ...s.orbit, ...o, id: s.orbitCommand.id + 1 },
       orbit: { ...s.orbit, ...o },
     })),
-  load: config => set({ config, step: "model" }),
+  load: config => {
+    set({ config, modelSelected: true });
+    get().setStep("engraving");
+  },
   reset: () => {
-    set({ config: DEFAULT_CONFIGURATION, step: "model", engravingZone: "face" });
+    set({ config: DEFAULT_CONFIGURATION, step: "size", modelSelected: false, engravingZone: "face" });
     get().requestView("three");
   },
 }));

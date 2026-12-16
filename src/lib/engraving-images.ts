@@ -8,6 +8,8 @@
 // the Shopify token. Where the project folder is read-only (Vercel), demo uploads
 // go to the temporary folder instead: enough to try the feature, but such files
 // can disappear at any time.
+import sharp from "sharp";
+import { adminAccessToken, adminConfigured, adminDomain } from "@/lib/shopify/admin-auth";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,6 +35,19 @@ export function checkPng(bytes: Uint8Array) {
   }
   // The IHDR chunk follows the signature: width and height as big-endian uint32.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(8) !== 13 || view.getUint32(12) !== 0x49484452)
+    throw new ImageError("Ungültiger PNG-Kopf.");
+  // APNG can otherwise be silently decoded as its first still frame.
+  let ended = false;
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const length = view.getUint32(offset);
+    const type = view.getUint32(offset + 4);
+    if (length > bytes.length - offset - 12) throw new ImageError("Unvollständiges PNG-Bild.");
+    if (type === 0x6163544c) throw new ImageError("Animierte Bilder werden nicht unterstützt.");
+    if (type === 0x49454e44) { ended = true; break; }
+    offset += length + 12;
+  }
+  if (!ended) throw new ImageError("Unvollständiges PNG-Bild.");
   const width = view.getUint32(16);
   const height = view.getUint32(20);
   if (!width || !height || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE) {
@@ -41,13 +56,24 @@ export function checkPng(bytes: Uint8Array) {
   return { width, height };
 }
 
-function adminConfigured() {
-  return Boolean(process.env.SHOPIFY_ADMIN_TOKEN && (process.env.SHOPIFY_ADMIN_DOMAIN || process.env.SHOPIFY_STORE_DOMAIN));
+/** Decode every pixel and re-encode to discard metadata and trailing payloads. */
+export async function normalizePng(bytes: Uint8Array): Promise<Uint8Array> {
+  checkPng(bytes);
+  try {
+    const image = sharp(bytes, { failOn: "warning", limitInputPixels: MAX_IMAGE_SIDE ** 2 });
+    const metadata = await image.metadata();
+    if (metadata.format !== "png" || (metadata.pages ?? 1) !== 1) throw new Error("Unsupported image");
+    const clean = await image.png().toBuffer();
+    checkPng(clean);
+    return clean;
+  } catch {
+    throw new ImageError("Die Datei konnte nicht als PNG-Bild gelesen werden.");
+  }
 }
 
 /** Stores a checked PNG and returns the URL the configuration and order refer to. */
 export async function saveEngravingImage(bytes: Uint8Array): Promise<string> {
-  checkPng(bytes);
+  bytes = await normalizePng(bytes);
   const name = `${randomUUID()}.png`;
   if (adminConfigured()) return uploadToShopifyFiles(bytes, name);
   let lastError: unknown;
@@ -74,11 +100,11 @@ export async function readLocalEngravingImage(name: string): Promise<Uint8Array 
 }
 
 async function admin<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const domain = process.env.SHOPIFY_ADMIN_DOMAIN || process.env.SHOPIFY_STORE_DOMAIN;
+  const domain = adminDomain();
   const version = process.env.SHOPIFY_API_VERSION || "2026-10";
   const res = await fetch(`https://${domain}/admin/api/${version}/graphql.json`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": process.env.SHOPIFY_ADMIN_TOKEN! },
+    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": await adminAccessToken() },
     body: JSON.stringify({ query, variables }),
     cache: "no-store",
   });

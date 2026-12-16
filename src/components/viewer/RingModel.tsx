@@ -2,14 +2,14 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   INLAYS, STONES, coatingById, finishById, type EngravingZone, type FinishId,
 } from "@/data/catalog";
 import { useConfigurator } from "@/lib/configurator/store";
 import {
-  drawEngraving, drawEngravingImage, engravingAreaSize, fontFamily, loadEngravingImage, planarAreaSize,
+  type ImageAdjust, drawEngraving, drawEngravingImage, engravingAreaSize, fontFamily, loadEngravingImage, planarAreaSize,
 } from "./engravingTexture";
 
 export const RING_SCALE = 40; // GLB units are metres; 40x makes the ring ~1 unit tall
@@ -18,8 +18,6 @@ const modelUrl = (id: string) => `/models/${id}.glb`;
 
 function applyFinish(mat: THREE.MeshPhysicalMaterial, finish: FinishId, dark: boolean) {
   mat.roughness = finishById(finish).roughness + (dark ? 0.04 : 0);
-  // Brushed metal stretches highlights along the band.
-  mat.anisotropy = finish === "brushed" ? 0.8 : 0;
   mat.needsUpdate = true;
 }
 
@@ -52,15 +50,17 @@ function useMaterials() {
   }, []);
 }
 
-type FaceImage = { url: string; invert: boolean } | null | undefined;
+type FaceImage = ({ url: string; invert: boolean } & ImageAdjust) | null | undefined;
 
 /** Keeps an engraving area's canvas texture in sync with its text and font, or its image. */
 function useEngravingTexture(
   mesh: THREE.Mesh | undefined, mat: THREE.MeshStandardMaterial,
   text: string, fontId: string, ink: string, invalidate: () => void, image?: FaceImage,
-  fullFace = false,
+  fullFace = false, turns = 0,
 ) {
   const [canvas] = useState(() => (typeof document === "undefined" ? null : document.createElement("canvas")));
+  // The last image loaded, so moving or zooming it redraws at once without reloading.
+  const loaded = useRef<{ url: string; img: HTMLImageElement } | null>(null);
   const texture = useMemo(() => {
     if (!canvas) return null;
     const t = new THREE.CanvasTexture(canvas);
@@ -70,10 +70,14 @@ function useEngravingTexture(
     return t;
   }, [canvas]);
   const holes = useMemo(() => (mesh?.userData.holes as number[][] | undefined) ?? [], [mesh]);
-  const size = useMemo(
-    () => (mesh ? (fullFace ? planarAreaSize(mesh.geometry) : engravingAreaSize(mesh.geometry)) : null),
-    [mesh, fullFace],
-  );
+  // Areas that are not a plain strip (the sides) carry their size in the model.
+  const size = useMemo(() => {
+    if (!mesh) return null;
+    const given = mesh.userData.sizeMm as [number, number] | undefined;
+    if (given) return { width: given[0], height: given[1] };
+    return fullFace ? planarAreaSize(mesh.geometry) : engravingAreaSize(mesh.geometry);
+  }, [mesh, fullFace]);
+  const fitShare = useMemo(() => (mesh?.userData.fit as [number, number] | undefined) ?? [1, 1], [mesh]) as [number, number];
 
   useEffect(() => {
     if (!canvas || !texture || !size) return;
@@ -81,10 +85,11 @@ function useEngravingTexture(
     const family = fontFamily(fontId);
     const imageUrl = image?.url;
     const invert = Boolean(image?.invert);
+    const adjust = { zoom: image?.zoom ?? 1, x: image?.x ?? 0, y: image?.y ?? 0, rotate: image?.rotate ?? 0 };
     const draw = (img?: HTMLImageElement) => {
       if (cancelled) return;
       const [w, h] = [canvas.width, canvas.height];
-      if (img) drawEngravingImage(canvas, size, img, ink, invert, fullFace, holes);
+      if (img) drawEngravingImage(canvas, size, img, ink, invert, fullFace, holes, adjust, turns, fitShare);
       else drawEngraving(canvas, size, imageUrl ? "" : text, family, ink);
       // A different model has a different area size; the GPU texture must be
       // reallocated rather than updated in place.
@@ -95,16 +100,18 @@ function useEngravingTexture(
       mat.needsUpdate = true;
       invalidate(); // the viewer only draws on demand
     };
-    if (imageUrl) {
+    if (imageUrl && loaded.current?.url === imageUrl) {
+      draw(loaded.current.img);
+    } else if (imageUrl) {
       draw(); // clear any previous text while the image loads
-      loadEngravingImage(imageUrl).then(img => draw(img)).catch(() => {});
+      loadEngravingImage(imageUrl).then(img => { loaded.current = { url: imageUrl, img }; draw(img); }).catch(() => {});
     } else {
       draw();
       // Redraw once the web font has loaded, in case the first draw used a fallback.
       document.fonts.load(`48px ${family}`, text || "A").then(() => draw()).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [canvas, texture, size, holes, text, fontId, ink, mat, invalidate, image?.url, image?.invert, fullFace]);
+  }, [canvas, texture, size, holes, text, fontId, ink, mat, invalidate, image?.url, image?.invert, image?.zoom, image?.x, image?.y, image?.rotate, fullFace, turns, fitShare]);
 }
 
 export function RingModel() {
@@ -139,11 +146,11 @@ export function RingModel() {
   const dark = coating.family === "ruthenium";
   useEffect(() => {
     for (const m of [mats.face, mats.shank, mats.stripe]) m.color.set(coating.pbr);
-    applyFinish(mats.face, config.finish.face, dark);
-    applyFinish(mats.shank, config.finish.shank, dark);
+    applyFinish(mats.face, config.finish, dark);
+    applyFinish(mats.shank, config.finish, dark);
     applyFinish(mats.stripe, "matte", dark);
     invalidate();
-  }, [mats, coating.pbr, config.finish.face, config.finish.shank, dark, invalidate]);
+  }, [mats, coating.pbr, config.finish, dark, invalidate]);
 
   useEffect(() => {
     mats.inlay.color.set(INLAYS.find(i => i.id === config.inlayId)?.color ?? "#000");
@@ -161,8 +168,9 @@ export function RingModel() {
     fullFace ? undefined : face.image);
   useEngravingTexture(areas.faceImage, mats.faceImage, "", face.font, ink, invalidate, face.image, true);
   useEngravingTexture(areas.band, mats.engraving.band, config.engraving.band.text, config.engraving.band.font, ink, invalidate);
-  useEngravingTexture(areas.left, mats.engraving.left, config.engraving.left.text, config.engraving.left.font, ink, invalidate);
-  useEngravingTexture(areas.right, mats.engraving.right, config.engraving.right.text, config.engraving.right.font, ink, invalidate);
+  // Side images stand upright when the ring is seen from that side (head up).
+  useEngravingTexture(areas.left, mats.engraving.left, "", "serif", ink, invalidate, config.engraving.left.image, false, -1);
+  useEngravingTexture(areas.right, mats.engraving.right, "", "serif", ink, invalidate, config.engraving.right.image, false, 1);
 
   return <primitive object={root} scale={RING_SCALE} />;
 }

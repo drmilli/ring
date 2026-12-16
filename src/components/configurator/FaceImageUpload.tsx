@@ -1,7 +1,8 @@
 "use client";
 
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageUp, RotateCcw, RotateCw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { IMAGE_ZOOM, NEW_FACE_IMAGE, type FaceImageConfig, type ImageZone } from "@/lib/configurator/configuration";
 import { useConfigurator } from "@/lib/configurator/store";
 import { registerLocalPreview } from "@/components/viewer/engravingTexture";
 import { cx } from "@/components/ui";
@@ -23,9 +24,9 @@ async function preparePng(file: File): Promise<Blob> {
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error("encode"))), "image/png"));
 }
 
-/** Upload, preview, invert and remove the image engraved on the face. */
-export function FaceImageUpload() {
-  const image = useConfigurator(s => s.config.engraving.face.image);
+/** Upload, place, invert and remove the image engraved on the face or a side. */
+export function FaceImageUpload({ zone = "face" }: { zone?: ImageZone }) {
+  const image = useConfigurator(s => s.config.engraving[zone].image);
   const setEngraving = useConfigurator(s => s.setEngraving);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ export function FaceImageUpload() {
       const src = URL.createObjectURL(png);
       registerLocalPreview(json.url, src);
       setPreview({ url: json.url, src, name: file.name });
-      setEngraving("face", { image: { url: json.url, invert: false }, text: "" });
+      setEngraving(zone, { image: { url: json.url, ...NEW_FACE_IMAGE }, text: "" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Das Bild konnte nicht hochgeladen werden.");
     } finally {
@@ -60,7 +61,7 @@ export function FaceImageUpload() {
 
   return (
     <div>
-      <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label="Bild für den Kopf hochladen"
+      <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label={`Bild hochladen: ${zone === "face" ? "Kopf" : zone === "left" ? "linke Seite" : "rechte Seite"}`}
         onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
 
       {image ? (
@@ -75,7 +76,7 @@ export function FaceImageUpload() {
               {busy ? "Wird hochgeladen…" : "Ersetzen"}
             </button>
           </div>
-          <button type="button" aria-label="Bild entfernen" onClick={() => setEngraving("face", { image: null })}
+          <button type="button" aria-label="Bild entfernen" onClick={() => setEngraving(zone, { image: null })}
             className="grid size-9 place-items-center rounded-full text-muted hover:bg-neutral-100 hover:text-ink">
             <Trash2 className="size-4" />
           </button>
@@ -87,22 +88,83 @@ export function FaceImageUpload() {
           className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-6 text-center transition hover:border-ink disabled:opacity-60">
           <ImageUp className="size-6 text-muted" />
           <span className="text-[15px] font-medium">{busy ? "Wird hochgeladen…" : "Bild hochladen"}</span>
-          <span className="text-xs text-muted">PNG, JPG oder WebP. Klicken oder Datei hierher ziehen.</span>
+          <span className="text-xs text-muted">PNG, JPG oder WebP</span>
         </button>
       )}
+
+      {image && <ImageAdjustments image={image} onChange={patch => setEngraving(zone, { image: { ...image, ...patch } })} />}
 
       {image && (
         <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm">
           <input type="checkbox" checked={image.invert} className="size-4 accent-[var(--color-ink)]"
-            onChange={e => setEngraving("face", { image: { ...image, invert: e.target.checked } })} />
+            onChange={e => setEngraving(zone, { image: { ...image, invert: e.target.checked } })} />
           Invertieren (helle Bereiche gravieren)
         </label>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-      <p className="mt-3 text-xs leading-relaxed text-muted">
-        Am besten eignen sich Logos, Wappen und Monogramme mit klaren, dunklen Formen auf weißem oder transparentem Hintergrund.
-        Unsere Werkstatt prüft jedes Bild vor der Gravur.
-      </p>
+      {!image && <p className="mt-3 text-xs text-muted">Am besten: dunkles Motiv auf hellem Hintergrund.</p>}
+    </div>
+  );
+}
+
+function AdjustSlider({ label, value, min, max, step, format, onChange }: {
+  label: string; value: number; min: number; max: number; step: number;
+  format: (v: number) => string; onChange: (v: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 flex justify-between text-xs text-muted">
+        <span>{label}</span><span className="tabular-nums text-ink">{format(value)}</span>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="h-6 w-full cursor-pointer accent-[var(--color-ink)]" />
+    </label>
+  );
+}
+
+const percent = (v: number) => `${Math.round(v * 100)} %`;
+// Keep the angle within -180..180 after a quarter turn.
+const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+/** Size, position and rotation of the image on the face. */
+function ImageAdjustments({ image, onChange }: {
+  image: FaceImageConfig; onChange: (patch: Partial<FaceImageConfig>) => void;
+}) {
+  const adjusted = image.zoom !== 1 || image.x !== 0 || image.y !== 0 || image.rotate !== 0;
+  return (
+    <div className="mt-3 rounded-2xl border border-line bg-white p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs uppercase tracking-wider text-muted">Bild anpassen</p>
+        <button type="button" disabled={!adjusted} onClick={() => onChange({ zoom: 1, x: 0, y: 0, rotate: 0 })}
+          className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40 disabled:hover:no-underline">
+          Zurücksetzen
+        </button>
+      </div>
+      <div className="space-y-2.5">
+        <AdjustSlider label="Größe" value={image.zoom} min={IMAGE_ZOOM.min} max={IMAGE_ZOOM.max} step={0.01}
+          format={percent} onChange={zoom => onChange({ zoom })} />
+        <AdjustSlider label="Links / Rechts" value={image.x} min={-0.5} max={0.5} step={0.005}
+          format={percent} onChange={x => onChange({ x })} />
+        <AdjustSlider label="Oben / Unten" value={image.y} min={-0.5} max={0.5} step={0.005}
+          format={percent} onChange={y => onChange({ y })} />
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <AdjustSlider label="Drehung" value={image.rotate} min={-180} max={180} step={1}
+              format={v => `${Math.round(v)}°`} onChange={rotate => onChange({ rotate })} />
+          </div>
+          <button type="button" aria-label="90° nach links drehen" title="90° nach links drehen"
+            onClick={() => onChange({ rotate: wrap(image.rotate - 90) })}
+            className="grid size-8 place-items-center rounded-full border border-line hover:border-neutral-400">
+            <RotateCcw className="size-4" />
+          </button>
+          <button type="button" aria-label="90° nach rechts drehen" title="90° nach rechts drehen"
+            onClick={() => onChange({ rotate: wrap(image.rotate + 90) })}
+            className="grid size-8 place-items-center rounded-full border border-line hover:border-neutral-400">
+            <RotateCw className="size-4" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

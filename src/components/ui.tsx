@@ -58,12 +58,12 @@ export function IconButton({ className, children, ...rest }: ButtonHTMLAttribute
 }
 
 /** Round colour swatch with label and selection badge, as in the "Division" card. */
-export function Swatch({ color, label, active, onClick, sub }: {
-  color: string; label: string; active?: boolean; onClick?: () => void; sub?: string;
+export function Swatch({ color, label, active, onClick, sub, disabled }: {
+  color: string; label: string; active?: boolean; onClick?: () => void; sub?: string; disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active}
-      className="group flex flex-col items-center gap-2 text-center">
+    <button type="button" onClick={onClick} aria-pressed={active} disabled={disabled}
+      className="group flex flex-col items-center gap-2 text-center disabled:cursor-not-allowed disabled:opacity-40">
       <span className="relative">
         <span
           className={cx("block size-11 rounded-full border transition", active ? "border-ink ring-2 ring-ink ring-offset-2" : "border-black/10 group-hover:scale-105")}

@@ -8,7 +8,7 @@ import { useConfigurator } from "@/lib/configurator/store";
 import { IconButton } from "@/components/ui";
 import { SafeViewer } from "@/components/viewer/SafeViewer";
 import { BottomBar, Toast } from "./BottomBar";
-import { ModelTabs, Scrubber, StepMenu } from "./controls";
+import { SelectedRing, Scrubber, StepMenu } from "./controls";
 import { EngravingPanel, InlayPanel, MetalPanel, ModelPanel, SizePanel, StonePanel } from "./panels";
 
 
@@ -53,11 +53,11 @@ function OrbitScrubbers() {
 function ActivePanel({ prices }: { prices: PriceTable }) {
   const step = useConfigurator(s => s.step);
   switch (step) {
-    case "model": return <ModelPanel prices={prices} />;
+    case "model": return <ModelPanel />;
     case "metal": return <MetalPanel prices={prices} />;
     case "inlay": return <InlayPanel />;
     case "stones": return <StonePanel />;
-    case "engraving": return <EngravingPanel prices={prices} />;
+    case "engraving": return <EngravingPanel />;
     case "size": return <SizePanel />;
   }
 }
@@ -76,6 +76,8 @@ export function Configurator({ prices }: { prices: PriceTable }) {
   const stage = useRef<HTMLDivElement>(null);
   const desktop = useIsDesktop();
   const load = useConfigurator(s => s.load);
+  const modelSelected = useConfigurator(s => s.modelSelected);
+  const step = useConfigurator(s => s.step);
 
   // Open a shared design from ?c=...
   useEffect(() => {
@@ -85,15 +87,32 @@ export function Configurator({ prices }: { prices: PriceTable }) {
   }, [load]);
 
   return (
-    <main className="grid gap-4 px-3 pb-4 pt-5 max-sm:gap-3 max-sm:pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+    <main id="configurator" className="grid gap-4 px-3 pb-4 pt-5 max-sm:gap-3 max-sm:pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
       <div className="flex min-w-0 flex-col gap-4 max-sm:gap-3">
-        <ModelTabs />
+        {prices.source === "unavailable" && (
+          <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            Preise sind momentan nicht verfügbar. Sie können weiter gestalten.
+            {" "}<a href="/" className="underline">Preise erneut laden</a>
+          </p>
+        )}
+        <SelectedRing />
 
         <div className="flex h-[min(56svh,460px)] min-h-[300px] gap-2 lg:h-auto lg:min-h-[540px] lg:flex-1">
-          <div ref={stage} className="relative min-w-0 flex-1 bg-transparent [&:fullscreen]:bg-[#ece8e0]">
-            <div className="absolute inset-0 lg:left-16"><SafeViewer /></div>
-            <ViewerTools stage={stage} />
-            <OrbitScrubbers />
+          <div ref={stage} className="relative min-w-0 flex-1 bg-transparent [&:fullscreen]:bg-black">
+            {modelSelected ? <>
+              <div className="absolute inset-0 lg:left-16"><SafeViewer /></div>
+              <ViewerTools stage={stage} />
+              <OrbitScrubbers />
+            </> : (
+              <div className="grid h-full place-items-center p-8 text-center">
+                <div className="max-w-sm">
+                  <p className="text-2xl font-medium">{step === "size" ? "Ihre Ringgröße zuerst" : "Wählen Sie Ihren Siegelring"}</p>
+                  <p className="mt-3 text-sm text-muted">{step === "size"
+                    ? "Wählen Sie Ihre Ringgröße. Im nächsten Schritt entscheiden Sie sich für Ihren Siegelring."
+                    : "Nach Ihrer Auswahl können Sie Ihren Ring in 3D gestalten."}</p>
+                </div>
+              </div>
+            )}
           </div>
           <StepMenu className="w-[240px] shrink-0 flex-col items-end self-center max-lg:hidden" />
         </div>

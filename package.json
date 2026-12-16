@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "models": ".venv/bin/python tools/generate_rings.py && npm run models:compress",
-    "models:compress": "node tools/compress-models.mjs"
+    "models:compress": "node tools/compress-models.mjs",
+    "test": "node --test tests/*.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -19,7 +20,8 @@
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

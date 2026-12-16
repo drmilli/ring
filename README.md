@@ -19,9 +19,9 @@ Without Shopify credentials the site runs in **demo mode**: prices come from
 ## Connect Shopify
 
 1. Get a Storefront API access token: install Shopify's **Headless** sales
-   channel and create a storefront in it (or use a custom app with Storefront
-   API access). It needs product read access and cart/checkout read and write
-   access.
+   channel and create a storefront in it. Copy its **public** Storefront token
+   into `SHOPIFY_STOREFRONT_TOKEN` (the client uses the public-token header).
+   Enable product access and the cart/checkout permissions offered in the channel.
 2. Copy `.env.example` to `.env.local` and fill in the store domain and the
    Storefront access token.
 3. Create the products below and make them available on the sales channel of
@@ -41,34 +41,56 @@ Without Shopify credentials the site runs in **demo mode**: prices come from
 | `Size` | `48`, `50`, `52` … `90` (German sizes: inner circumference in mm) |
 
 Each Coating × Size variant carries its own price. The configurator shows the
-lowest available price for each coating, and coatings with no available variant
-are greyed out.
+price of the selected model, coating and size. Coatings unavailable in the
+selected size are disabled. A Shopify pricing outage disables purchasing and
+shows a reload link; it never substitutes demo prices for a connected store.
 
 **One engraving product**, handle `engraving`, with a single variant priced per
-engraving. It is added as its own cart line, with quantity 1 or 2 (face and/or
-outside of the band).
+engraving. It is added as its own cart line, with quantity 1–4, one per engraved surface (face, underside, left and right).
+If the service variant is missing or unavailable, engraved rings cannot be added.
+Cart mutations check Shopify errors, and checkout rechecks current availability.
 
 ### What lands on the order
 
-Each ring line carries line-item properties: model, coating, face and band finish,
-inlay, stones, size, engraving text and font per surface, and `_configuration`
+Each ring line carries line-item properties: model, coating, whole-ring finish,
+inlay, stones, size, underside engraving text and font, image URLs and placement per image surface, and `_configuration`
 (the encoded design; open `/?c=<value>` to load it in the configurator).
 
-### Face images
+### Engraving images
 
-Customers can engrave an uploaded image (logo, crest, monogram) on the face instead
-of text. The browser scales it to at most 1200 px and re-encodes it as PNG; the
-server checks it and stores it. The order line then carries "Engraving image
-(face)" with the image URL, and "Engraving image inverted" when the customer chose
-to engrave the light parts.
+Customers can engrave an uploaded image (logo, crest, monogram) on the face and either side. These three surfaces accept images only;
+the underside accepts text (up to 20 characters). The browser scales it to at most 1200 px and re-encodes it as PNG; the
+server caps the streamed multipart request at 4 MB plus 64 KB overhead, limits
+the PNG file to 4 MB and 2400 px per side, then fully decodes and re-encodes it
+with Sharp before storing it. Animated and malformed images are rejected. The order line then carries German `Gravurbild` properties with each image URL, inversion and placement
+(size, horizontal/vertical offset and rotation).
 
-Set `SHOPIFY_ADMIN_TOKEN` (an Admin API token with the `write_files` scope, from a
-custom app in the Shopify admin) so the images are stored in the store's Files.
-Without it, they are saved in `.data/engraving-images` on the web server, which is
-fine for development but is lost when serverless hosting redeploys. On Vercel,
-where that folder is read-only, demo uploads go to the server's temporary folder
-instead: enough to try the feature, but those files can vanish at any moment, so
-set the token before taking real orders.
+For durable image storage, create an app in the store owner's Shopify Dev Dashboard
+organization, release a version with `read_files` and `write_files`, and install it
+on that store. Copy **Settings → Client ID / Client secret** into
+`SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`. The server obtains and renews
+Admin tokens automatically. Client credentials require the app and store to
+belong to the same Shopify organization; an app in an unrelated developer's
+organization needs Shopify's OAuth installation flow instead.
+
+An existing Admin access token can still be supplied as `SHOPIFY_ADMIN_TOKEN`;
+it takes precedence, so leave it blank when using client credentials. A manually
+supplied expiring token must be replaced when it expires.
+
+Use the store's `*.myshopify.com` hostname from **Settings → Domains** for
+`SHOPIFY_STORE_DOMAIN`, without a protocol or slash. `SHOPIFY_ADMIN_DOMAIN` can
+stay blank when this is already that hostname. Keep `SHOPIFY_API_VERSION=2026-10`.
+Put secrets in `.env.local` or your hosting environment, not `.env.example`, and
+restart the dev server after changes.
+
+Without Admin credentials, images are stored in `.data/engraving-images`, or a
+temporary directory on read-only hosts. These files are not durable on serverless
+hosting; configure Admin credentials before taking real image-engraved orders.
+
+Shopify setup references:
+- [Headless Storefront access](https://shopify.dev/docs/storefronts/headless/building-with-the-storefront-api/getting-started)
+- [Dev Dashboard app setup](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard)
+- [Client credentials and token expiry](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant)
 
 Handles, option values and the list of coatings live in
 [src/data/catalog.ts](src/data/catalog.ts).
@@ -92,7 +114,8 @@ viewer/                     standalone GLB preview page
 `public/models/*.glb` are code-generated approximations of the rings from the
 reference videos. Replace them with the final Blender models using the same
 file names, node names (`Shank`, `Face`, `Inlay`, `Stones`,
-`EngravingArea_Face`, `EngravingArea_Band`) and orientation (Y up, finger axis
+`EngravingArea_Face`, `EngravingArea_FaceImage`, `EngravingArea_Band`,
+`EngravingArea_Left`, `EngravingArea_Right`) and orientation (Y up, finger axis
 along Z, face pointing +Y, metres). See docs.md section 5.
 
 Lighting uses `public/env/studio_small_08.hdr`, a CC0 studio HDRI from
@@ -108,3 +131,24 @@ configurator relies on.
 To regenerate the placeholders (this also compresses them): `python3 -m venv
 .venv && .venv/bin/pip install numpy scikit-image fast-simplification && npm run
 models`.
+
+## Current interface
+
+One finish (polished or matte) applies to the whole ring; UN-0085 keeps its fixed
+matte stripe. No current model offers an inlay. UN-0086 and UN-0091 have stones.
+Customers choose size first, then a signet ring. Choosing a ring opens its
+customization options; other rings stay hidden until “Siegelring ändern” is
+selected. Reset starts at size; saved/shared designs open their selected ring.
+Header navigation follows size, signet, engraving and coating. The size
+panel includes a measurement guide. Unimplemented phone, appointment, search,
+wishlist, account and store-page controls are not shown. The cart button opens
+Shopify checkout when a cart exists, otherwise explains the empty/demo state.
+
+Saved designs live in browser localStorage (up to 20). Share links encode the
+configuration in `?c=`; there is no database or account-based design storage.
+
+## Checks
+
+`npm run typecheck` checks TypeScript; `npm test` runs regression tests for prices,
+Shopify cart failures and image uploads. `npm run build` currently needs network
+access to Google Fonts for the fonts imported in `src/app/layout.tsx`.

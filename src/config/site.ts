@@ -6,14 +6,11 @@ export const site = {
   // Used for demo-mode prices only; with Shopify connected the store currency wins.
   currency: "EUR",
   locale: "de-DE",
+  // Only expose navigation backed by an implemented configurator panel.
   nav: [
-    { label: "Siegelringe", href: "#" },
-    { label: "Kollektion", href: "#" },
-    { label: "Ringkonfigurator", href: "/", active: true },
-    { label: "Musterringe", href: "#" },
-  ],
-  navRight: [
-    { label: "Über uns", href: "#" },
-    { label: "Ringratgeber", href: "#" },
+    { label: "Ringgröße", step: "size" },
+    { label: "Siegelring", step: "model" },
+    { label: "Gravur", step: "engraving" },
+    { label: "Beschichtung", step: "metal" },
   ],
 } as const;

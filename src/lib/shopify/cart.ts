@@ -2,7 +2,7 @@ import {
   ENGRAVING_FONTS, INLAYS, MODELS, STONES, coatingById, finishById,
 } from "@/data/catalog";
 import {
-  encodeConfiguration, type RingConfiguration,
+  describeImageAdjust, encodeConfiguration, type RingConfiguration,
 } from "@/lib/configurator/configuration";
 import { engravedZones } from "@/lib/configurator/pricing";
 import { storefront } from "./client";
@@ -36,30 +36,24 @@ function attributesFor(c: RingConfiguration, origin: string) {
   const attrs: { key: string; value: string }[] = [
     { key: "Modell", value: MODELS[c.modelId].name },
     { key: "Beschichtung", value: coatingById(c.coatingId).label },
-    { key: "Oberfläche Kopf", value: finishById(c.finish.face).label },
-    { key: "Oberfläche Ringschiene", value: finishById(c.finish.shank).label },
+    { key: "Oberfläche", value: finishById(c.finish).label },
     { key: "Größe", value: String(c.size) },
   ];
   if (c.inlayId) attrs.push({ key: "Einlage", value: INLAYS.find(i => i.id === c.inlayId)!.label });
   if (c.stoneId) attrs.push({ key: "Steine", value: STONES.find(s => s.id === c.stoneId)!.label });
-  if (c.engraving.face.image) {
+  for (const [zone, name] of [["face", "Kopf"], ["left", "links"], ["right", "rechts"]] as const) {
+    const image = c.engraving[zone].image;
+    if (!image) continue;
     // Locally stored images (demo mode) have a site-relative URL; the workshop needs a full one.
-    const url = new URL(c.engraving.face.image.url, origin).toString();
-    attrs.push({ key: "Gravurbild (Kopf)", value: url });
-    if (c.engraving.face.image.invert) attrs.push({ key: "Gravurbild invertiert", value: "Ja, helle Bereiche gravieren" });
-  }
-  if (c.engraving.face.text.trim()) {
-    attrs.push({ key: "Gravur (Kopf)", value: c.engraving.face.text.trim() });
-    attrs.push({ key: "Schriftart (Kopf)", value: fontLabel(c.engraving.face.font) });
+    attrs.push({ key: `Gravurbild (${name})`, value: new URL(image.url, origin).toString() });
+    if (image.invert) attrs.push({ key: `Gravurbild ${name} invertiert`, value: "Ja, helle Bereiche gravieren" });
+    const placement = describeImageAdjust(image);
+    // Side images are placed as seen from that side, with the head of the ring up.
+    if (placement) attrs.push({ key: `Gravurbild ${name} Platzierung`, value: placement });
   }
   if (c.engraving.band.text.trim()) {
     attrs.push({ key: "Gravur (unten)", value: c.engraving.band.text.trim() });
     attrs.push({ key: "Schriftart (unten)", value: fontLabel(c.engraving.band.font) });
-  }
-  for (const [zone, name] of [["left", "links"], ["right", "rechts"]] as const) {
-    if (!c.engraving[zone].text.trim()) continue;
-    attrs.push({ key: `Gravur (${name})`, value: c.engraving[zone].text.trim() });
-    attrs.push({ key: `Schriftart (${name})`, value: fontLabel(c.engraving[zone].font) });
   }
   attrs.push({ key: "_configuration", value: encodeConfiguration(c) });
   return attrs;
@@ -69,13 +63,16 @@ export class CartError extends Error {}
 
 /** Adds a configured ring (and its engraving service line) to the cart. */
 export async function addConfiguredRing(c: RingConfiguration, origin: string, cartId?: string): Promise<CartSummary> {
-  const { byModel, engraving } = await fetchRingProducts();
+  const { byModel, engraving } = await fetchRingProducts(true);
   const variant = findVariant(byModel[c.modelId], c.coatingId, c.size);
   if (!variant?.availableForSale) throw new CartError("Diese Kombination ist nicht verfügbar.");
 
   const lines = [{ merchandiseId: variant.id, quantity: 1, attributes: attributesFor(c, origin) }];
   const zones = engravedZones(c);
   const engravingVariant = engraving?.variants.nodes[0];
+  if (zones.length && !engravingVariant?.availableForSale) {
+    throw new CartError("Die Gravur ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.");
+  }
   if (zones.length && engravingVariant) {
     lines.push({
       merchandiseId: engravingVariant.id,
@@ -84,6 +81,8 @@ export async function addConfiguredRing(c: RingConfiguration, origin: string, ca
     });
   }
 
+  // Only replace a cart after confirming it has expired or been completed.
+  if (cartId && !(await getCart(cartId))) cartId = undefined;
   if (cartId) {
     const data = await storefront<{
       cartLinesAdd: { cart: RawCart | null; userErrors: { message: string }[] };
@@ -93,8 +92,9 @@ export async function addConfiguredRing(c: RingConfiguration, origin: string, ca
       }`,
       { cartId, lines },
     );
-    if (data.cartLinesAdd.cart) return summary(data.cartLinesAdd.cart);
-    // An expired or completed cart falls through to a new one.
+    if (data.cartLinesAdd.userErrors.length || !data.cartLinesAdd.cart)
+      throw new CartError(data.cartLinesAdd.userErrors.map(e => e.message).join("; ") || "Warenkorb konnte nicht aktualisiert werden.");
+    return summary(data.cartLinesAdd.cart);
   }
 
   const data = await storefront<{
@@ -105,7 +105,7 @@ export async function addConfiguredRing(c: RingConfiguration, origin: string, ca
     }`,
     { lines },
   );
-  if (!data.cartCreate.cart) throw new CartError(data.cartCreate.userErrors.map(e => e.message).join("; "));
+  if (data.cartCreate.userErrors.length || !data.cartCreate.cart) throw new CartError(data.cartCreate.userErrors.map(e => e.message).join("; "));
   return summary(data.cartCreate.cart);
 }
 

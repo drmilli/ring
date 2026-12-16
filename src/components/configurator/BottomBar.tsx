@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileText, Link2, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRight, Download, FileText, Link2, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { site } from "@/config/site";
 import {
@@ -8,10 +8,10 @@ import {
 } from "@/data/catalog";
 import { useCart } from "@/lib/cart-store";
 import {
-  decodeConfiguration, encodeConfiguration, type RingConfiguration,
+  decodeConfiguration, describeImageAdjust, encodeConfiguration, type RingConfiguration,
 } from "@/lib/configurator/configuration";
 import { engravedZones, formatPrice, priceOf, type PriceTable } from "@/lib/configurator/pricing";
-import { useConfigurator } from "@/lib/configurator/store";
+import { STEPS, useConfigurator } from "@/lib/configurator/store";
 import { CheckBadge, cx } from "@/components/ui";
 import { ShapeIcon } from "./controls";
 
@@ -56,17 +56,18 @@ function summaryRows(c: RingConfiguration) {
   const rows: [string, string][] = [
     ["Modell", `${MODELS[c.modelId].name}, ${MODELS[c.modelId].shape}`],
     ["Beschichtung", coatingById(c.coatingId).label],
-    ["Oberfläche Kopf", finishById(c.finish.face).label],
-    ["Oberfläche Ringschiene", finishById(c.finish.shank).label],
+    ["Oberfläche", finishById(c.finish).label],
   ];
   if (c.inlayId) rows.push(["Einlage", INLAYS.find(i => i.id === c.inlayId)!.label]);
   if (c.stoneId) rows.push(["Steine", STONES.find(s => s.id === c.stoneId)!.label]);
   rows.push(["Größe", `${c.size} (${innerDiameterMm(c.size).toFixed(1).replace(".", ",")} mm Innendurchmesser)`]);
-  if (c.engraving.face.image) rows.push(["Gravur, Kopf", `Ihr Bild${c.engraving.face.image.invert ? " (invertiert)" : ""}`]);
-  if (c.engraving.face.text.trim()) rows.push(["Gravur, Kopf", `„${c.engraving.face.text}“ · ${font(c.engraving.face.font)}`]);
+  for (const [zone, name] of [["face", "Kopf"], ["left", "links"], ["right", "rechts"]] as const) {
+    const image = c.engraving[zone].image;
+    if (!image) continue;
+    const placement = describeImageAdjust(image);
+    rows.push([`Gravur, ${name}`, `Ihr Bild${image.invert ? " (invertiert)" : ""}${placement ? `, ${placement}` : ""}`]);
+  }
   if (c.engraving.band.text.trim()) rows.push(["Gravur, unten", `„${c.engraving.band.text}“ · ${font(c.engraving.band.font)}`]);
-  if (c.engraving.left.text.trim()) rows.push(["Gravur, links", `„${c.engraving.left.text}“ · ${font(c.engraving.left.font)}`]);
-  if (c.engraving.right.text.trim()) rows.push(["Gravur, rechts", `„${c.engraving.right.text}“ · ${font(c.engraving.right.font)}`]);
   return rows;
 }
 
@@ -141,8 +142,14 @@ function DetailDialog({ prices, onClose }: { prices: PriceTable; onClose: () => 
 
 export function BottomBar({ prices }: { prices: PriceTable }) {
   const config = useConfigurator(s => s.config);
+  const modelSelected = useConfigurator(s => s.modelSelected);
   const reset = useConfigurator(s => s.reset);
+  const step = useConfigurator(s => s.step);
+  const setStep = useConfigurator(s => s.setStep);
   const { add, busy } = useCart();
+  // The price only appears on the last step; before that the bar leads on to the next step.
+  const steps = STEPS.filter(s => s.available(config.modelId));
+  const next = steps[steps.findIndex(s => s.id === step) + 1];
   const [dialog, setDialog] = useState<"save" | "detail" | null>(null);
   const p = priceOf(config, prices);
   const coating = coatingById(config.coatingId);
@@ -152,7 +159,7 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
   // On phones and tablets the bar sticks to the bottom of the screen, so price and Add to Cart stay in reach.
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[28px] bg-white/85 p-4 sm:gap-4 sm:p-5 max-lg:sticky max-lg:bottom-2 max-lg:z-20 max-lg:bg-white/95 max-lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-lg:backdrop-blur max-sm:gap-2 max-sm:rounded-3xl max-sm:p-3">
-      <div className="flex items-center gap-2 max-lg:hidden">
+      {modelSelected && <div className="flex items-center gap-2 max-lg:hidden">
         <span className="relative grid h-[68px] w-[60px] place-items-center rounded-2xl bg-ink text-white">
           <ShapeIcon id={config.modelId} className="size-6" />
           <span className="absolute bottom-1.5 text-[11px]">{config.modelId.slice(3)}</span>
@@ -160,14 +167,22 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
         </span>
         <span className="grid h-[68px] w-[52px] place-items-center rounded-2xl" style={{ background: coating.color }}
           title={coating.label} aria-label={coating.label} />
-      </div>
+      </div>}
 
-      <div className="flex flex-wrap gap-2 lg:ml-6 max-sm:order-last max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+      <div className="flex flex-wrap gap-2 lg:ml-6 max-sm:order-last max-sm:grid max-sm:w-full max-sm:grid-flow-col max-sm:auto-cols-fr">
         <button type="button" onClick={reset} className={cx(outline, "border-dashed")}><RotateCcw className="size-4 shrink-0" /> Zurücksetzen</button>
-        <button type="button" onClick={() => setDialog("save")} className={outline}><Download className="size-4 shrink-0" /> Speichern</button>
-        <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4 shrink-0" /> Details</button>
+        <button type="button" disabled={!modelSelected} onClick={() => setDialog("save")} className={outline}><Download className="size-4 shrink-0" /> Speichern</button>
+        {!next && <button type="button" onClick={() => setDialog("detail")} className={outline}><FileText className="size-4 shrink-0" /> Details</button>}
       </div>
 
+      {next ? (
+        <div className="flex w-full justify-end sm:ml-auto sm:w-auto">
+          <button type="button" disabled={step === "model" && !modelSelected} onClick={() => setStep(next.id)}
+            className="inline-flex items-center gap-3 rounded-full bg-ink px-7 py-4 text-[15px] text-white transition hover:bg-neutral-800 max-sm:w-full max-sm:justify-center max-sm:py-3 disabled:opacity-40 disabled:cursor-not-allowed">
+            {step === "model" && !modelSelected ? "Bitte einen Siegelring wählen" : `Weiter: ${next.label}`} <ArrowRight className="size-4" />
+          </button>
+        </div>
+      ) : (
       <div className="flex w-full items-center justify-between gap-5 sm:ml-auto sm:w-auto">
         <button type="button" disabled={busy || p.total === undefined}
           onClick={() => add(config, p.total, prices.currency)}
@@ -175,10 +190,15 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
           {busy ? "Wird hinzugefügt…" : "In den Warenkorb"} <ShoppingBag className="size-4" />
         </button>
         <div className="text-right max-sm:text-left">
-          <p className="text-sm text-muted max-sm:text-xs">Gesamtpreis</p>
+          <p className="text-sm text-muted max-sm:text-xs">{prices.source === "demo" ? "Demopreis" : "Gesamtpreis"}</p>
+          {p.total === undefined && <p role="status" className="max-w-60 text-xs text-amber-800">
+            {prices.source === "unavailable" ? "Preise derzeit nicht verfügbar." : p.engraving === undefined
+              ? "Gravur derzeit nicht verfügbar." : "Diese Beschichtung ist in Ihrer Größe nicht verfügbar."}
+          </p>}
           <p className="text-3xl font-semibold tracking-tight max-sm:text-2xl">{formatPrice(p.total, prices.currency, site.locale)}</p>
         </div>
       </div>
+      )}
 
       {dialog === "save" && <SaveLoadDialog onClose={() => setDialog(null)} />}
       {dialog === "detail" && <DetailDialog prices={prices} onClose={() => setDialog(null)} />}
@@ -201,7 +221,7 @@ export function Toast() {
       className={cx("fixed bottom-6 max-lg:bottom-40 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink px-6 py-3.5 text-sm text-white shadow-xl transition",
         visible ? "opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
       {toast.message}
-      {toast.href && <a href={toast.href} className="rounded-full bg-accent px-3 py-1 font-medium text-ink">Zur Kasse</a>}
+      {toast.href && <a href={toast.href} className="rounded-full bg-accent px-3 py-1 font-medium text-black">Zur Kasse</a>}
     </div>
   );
 }

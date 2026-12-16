@@ -107,26 +107,26 @@ export function loadEngravingImage(url: string): Promise<HTMLImageElement> {
  * their visible shapes; opaque images engrave their dark parts (a dark logo on a
  * white background works as expected). `invert` swaps engraved and plain parts.
  */
-export function drawEngravingImage(
-  canvas: HTMLCanvasElement,
-  size: { width: number; height: number },
-  img: HTMLImageElement,
-  ink: string,
-  invert: boolean,
-  cover = false,
-  holes: number[][] = [],
-) {
-  canvas.width = Math.max(64, Math.round(size.width * PX_PER_MM));
-  canvas.height = Math.max(64, Math.round(size.height * PX_PER_MM));
-  const ctx = canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+/** How the customer has placed the image: zoom 1 = fills the area, x/y as a
+ * fraction of the area's width/height, rotation in degrees (clockwise). */
+export type ImageAdjust = { zoom: number; x: number; y: number; rotate: number };
+const NO_ADJUST: ImageAdjust = { zoom: 1, x: 0, y: 0, rotate: 0 };
 
-  const scale = cover
-    ? Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight)
-    : Math.min((canvas.width * 0.86) / img.naturalWidth, (canvas.height * 0.86) / img.naturalHeight);
-  const w = Math.max(1, Math.round(img.naturalWidth * scale));
-  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+// Turning a picture into an engraving mask reads every pixel, so it is done once
+// per image, inversion and ink colour; moving or zooming only redraws it.
+const MAX_MASK_SIDE = 1600;
+const maskCache = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement[]>>();
 
+function engravingLayers(img: HTMLImageElement, ink: string, invert: boolean) {
+  const key = `${invert}|${ink}`;
+  let byKey = maskCache.get(img);
+  if (!byKey) maskCache.set(img, (byKey = new Map()));
+  const hit = byKey.get(key);
+  if (hit) return hit;
+
+  const s = Math.min(1, MAX_MASK_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * s));
+  const h = Math.max(1, Math.round(img.naturalHeight * s));
   const mask = document.createElement("canvas");
   mask.width = w;
   mask.height = h;
@@ -151,8 +151,6 @@ export function drawEngravingImage(
   }
   m.putImageData(data, 0, 0);
 
-  const x = Math.round((canvas.width - w) / 2);
-  const y = Math.round((canvas.height - h) / 2);
   const tinted = (color: string) => {
     const t = document.createElement("canvas");
     t.width = w;
@@ -165,9 +163,53 @@ export function drawEngravingImage(
     return t;
   };
   // Same look as engraved text: a faint highlight under the ink suggests a cut edge.
+  const layers = [tinted("rgba(255,255,255,0.35)"), tinted(ink)];
+  byKey.set(key, layers);
+  return layers;
+}
+
+export function drawEngravingImage(
+  canvas: HTMLCanvasElement,
+  size: { width: number; height: number },
+  img: HTMLImageElement,
+  ink: string,
+  invert: boolean,
+  cover = false,
+  holes: number[][] = [],
+  adjust: ImageAdjust = NO_ADJUST,
+  /** Quarter turns (+1 clockwise) from the area's UV directions to upright as
+   * the customer sees it: the side strips run along the shank. */
+  turns = 0,
+  /** Share of the area's width and height (u, v) a new picture is fitted to. */
+  fitShare: [number, number] = [1, 1],
+) {
+  canvas.width = Math.max(64, Math.round(size.width * PX_PER_MM));
+  canvas.height = Math.max(64, Math.round(size.height * PX_PER_MM));
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Width and height of the area as the customer sees it.
+  const [sw, sh] = turns % 2 ? [canvas.height, canvas.width] : [canvas.width, canvas.height];
+  const [fu, fv] = fitShare;
+  const [fw, fh] = turns % 2 ? [canvas.height * fv, canvas.width * fu] : [canvas.width * fu, canvas.height * fv];
+  const fit = cover
+    ? Math.max(fw / img.naturalWidth, fh / img.naturalHeight)
+    : Math.min((fw * 0.86) / img.naturalWidth, (fh * 0.86) / img.naturalHeight);
+  const w = img.naturalWidth * fit * adjust.zoom;
+  const h = img.naturalHeight * fit * adjust.zoom;
+  const [shadow, inked] = engravingLayers(img, ink, invert);
+
   const off = Math.max(1, canvas.height * 0.004);
-  ctx.drawImage(tinted("rgba(255,255,255,0.35)"), x + off, y + off);
-  ctx.drawImage(tinted(ink), x, y);
+  ctx.save();
+  // Move in the customer's view (right, down), turned into the area's directions.
+  const a = (turns * Math.PI) / 2;
+  const [dx, dy] = [adjust.x * sw, adjust.y * sh];
+  ctx.translate(canvas.width / 2 + dx * Math.cos(a) - dy * Math.sin(a), canvas.height / 2 + dx * Math.sin(a) + dy * Math.cos(a));
+  ctx.rotate(a + (adjust.rotate * Math.PI) / 180);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(shadow, -w / 2 + off, -h / 2 + off, w, h);
+  ctx.drawImage(inked, -w / 2, -h / 2, w, h);
+  ctx.restore();
   // Leave stones set in the face clear: [u0, v0, u1, v1] rectangles in UV units.
   ctx.globalCompositeOperation = "destination-out";
   for (const [u0, v0, u1, v1] of holes) {

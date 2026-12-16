@@ -11,7 +11,8 @@ export const MODEL_IDS = [
 ] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
 
-export type FinishId = "polished" | "satin" | "matte" | "brushed";
+/** One finish for the whole ring: head and band are never mixed. */
+export type FinishId = "polished" | "matte";
 /** face: the head; band: under the ring; left/right: the outside of the shank. */
 export type EngravingZone = "face" | "band" | "left" | "right";
 export const ENGRAVING_ZONES: EngravingZone[] = ["face", "band", "left", "right"];
@@ -26,7 +27,7 @@ export interface RingModel {
   hasInlay: boolean;
   hasStones: boolean;
   engravingZones: EngravingZone[];
-  defaultFinish: { face: FinishId; shank: FinishId };
+  defaultFinish: FinishId;
   /** Shopify product handle. The product needs "Coating" and "Size" options. */
   shopifyHandle: string;
   demoPrice: number;
@@ -43,7 +44,7 @@ const model = (
   hasInlay: false,
   hasStones: false,
   engravingZones: ["face", "band", "left", "right"],
-  defaultFinish: { face: "polished", shank: "polished" },
+  defaultFinish: "polished",
   shopifyHandle: `signet-${id.toLowerCase()}`,
   demoPrice,
   ...opts,
@@ -116,9 +117,7 @@ export const FINISHES: { id: FinishId; label: string; roughness: number }[] = [
   // Polished is not a perfect mirror: a little roughness softens the reflections
   // the way real polished gold and silver look in product photos.
   { id: "polished", label: "Poliert", roughness: 0.15 },
-  { id: "satin", label: "Seidenmatt", roughness: 0.28 },
   { id: "matte", label: "Matt", roughness: 0.45 },
-  { id: "brushed", label: "Gebürstet", roughness: 0.3 },
 ];
 
 export const finishById = (id: FinishId) => FINISHES.find(f => f.id === id)!;

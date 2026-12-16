@@ -1,5 +1,5 @@
 import {
-  COATINGS, ENGRAVING_HANDLE, MODELS, MODEL_IDS, type ModelId,
+  COATINGS, ENGRAVING_HANDLE, MODELS, MODEL_IDS, SIZES, type ModelId,
 } from "@/data/catalog";
 import { site } from "@/config/site";
 import { demoPriceTable, type PriceTable } from "@/lib/configurator/pricing";
@@ -19,7 +19,7 @@ interface ProductNode {
 }
 
 /** Fetches the eight ring products and the engraving product in one request. */
-export async function fetchRingProducts() {
+export async function fetchRingProducts(fresh = false) {
   const handles = [...MODEL_IDS.map(id => MODELS[id].shopifyHandle), ENGRAVING_HANDLE];
   const fields = handles.map((_, i) => `p${i}: product(handle: $h${i}) { ...P }`).join("\n");
   const query = `
@@ -33,7 +33,7 @@ export async function fetchRingProducts() {
       }
     }`;
   const vars = Object.fromEntries(handles.map((h, i) => [`h${i}`, h]));
-  const data = await storefront<Record<string, ProductNode | null>>(query, vars, { revalidate: 300 });
+  const data = await storefront<Record<string, ProductNode | null>>(query, vars, fresh ? {} : { revalidate: 300 });
   const byModel = Object.fromEntries(MODEL_IDS.map((id, i) => [id, data[`p${i}`]])) as Record<
     ModelId, ProductNode | null
   >;
@@ -59,23 +59,29 @@ export async function getPriceTable(): Promise<PriceTable> {
     let currency: string = site.currency;
     const models = Object.fromEntries(
       MODEL_IDS.map(id => {
-        const prices: Record<string, number> = {};
+        const prices: Record<string, Record<number, number>> = {};
         for (const c of COATINGS) {
-          const variants = byModel[id]?.variants.nodes.filter(
-            v => option(v, "Coating") === c.shopifyValue && v.availableForSale,
-          );
-          if (variants?.length) {
-            prices[c.id] = Math.min(...variants.map(v => Number(v.price.amount)));
-            currency = variants[0].price.currencyCode;
+          prices[c.id] = {};
+          for (const size of SIZES) {
+            const variant = findVariant(byModel[id], c.id, size);
+            if (variant?.availableForSale) {
+              const amount = Number(variant.price.amount);
+              if (!Number.isFinite(amount) || amount < 0) throw new Error("Invalid Shopify price");
+              prices[c.id][size] = amount;
+              currency = variant.price.currencyCode;
+            }
           }
         }
         return [id, prices];
       }),
     ) as PriceTable["models"];
-    const engravingPrice = Number(engraving?.variants.nodes[0]?.price.amount ?? 0);
+    const service = engraving?.variants.nodes[0];
+    const amount = Number(service?.price.amount);
+    const engravingPrice = service?.availableForSale && Number.isFinite(amount) && amount >= 0 ? amount : null;
     return { source: "shopify", currency, models, engraving: engravingPrice };
   } catch (err) {
     console.error(err);
-    return demoPriceTable(site.currency);
+    return { source: "unavailable", currency: site.currency,
+      models: Object.fromEntries(MODEL_IDS.map(id => [id, {}])) as PriceTable["models"], engraving: null };
   }
 }
