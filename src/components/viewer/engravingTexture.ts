@@ -136,14 +136,40 @@ function engravingLayers(img: HTMLImageElement, ink: string, invert: boolean) {
   const px = data.data;
 
   let transparent = 0;
+  const histogram = new Uint32Array(256);
+  let opaque = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 250) continue;
+    const lum = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    histogram[lum]++;
+    opaque++;
+  }
   for (let i = 3; i < px.length; i += 4) if (px[i] < 250) transparent++;
   const hasAlpha = transparent > (px.length / 4) * 0.01;
+
+  // Normalize opaque photos against their own tonal range. Phone photos taken
+  // indoors often have a narrow, dim range; without this, nearly every pixel
+  // becomes solid engraving ink and the detail disappears on the ring.
+  const percentile = (fraction: number) => {
+    const target = opaque * fraction;
+    let count = 0;
+    for (let i = 0; i < histogram.length; i++) {
+      count += histogram[i];
+      if (count >= target) return i / 255;
+    }
+    return 1;
+  };
+  const low = percentile(0.04);
+  const high = percentile(0.96);
+  const span = Math.max(0.25, high - low);
 
   for (let i = 0; i < px.length; i += 4) {
     const a = px[i + 3] / 255;
     const lum = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
-    // Dark = engraved; a soft threshold keeps paper-white backgrounds clean.
-    const dark = Math.min(1, Math.max(0, (0.78 - lum) / 0.4));
+    // Dark = engraved; normalize the tonal range first so dim photos retain
+    // recognizable contours instead of becoming a solid dark patch.
+    const normalized = Math.min(1, Math.max(0, (lum - low) / span));
+    const dark = Math.min(1, Math.max(0, (0.78 - normalized) / 0.4));
     let cover = hasAlpha ? a : dark;
     if (invert) cover = hasAlpha ? a * (1 - dark) : 1 - dark;
     px[i] = px[i + 1] = px[i + 2] = 255;

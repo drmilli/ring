@@ -92,6 +92,7 @@ export function FaceImageUpload({ zone = "face" }: { zone?: ImageZone }) {
         </button>
       )}
 
+      {image && <ImagePlacementPreview src={thumb} image={image} zone={zone} />}
       {image && <ImageAdjustments image={image} onChange={patch => setEngraving(zone, { image: { ...image, ...patch } })} />}
 
       {image && (
@@ -103,6 +104,28 @@ export function FaceImageUpload({ zone = "face" }: { zone?: ImageZone }) {
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!image && <p className="mt-3 text-xs text-muted">Am besten: dunkles Motiv auf hellem Hintergrund.</p>}
+    </div>
+  );
+}
+
+/** A live, bright source preview makes placement changes understandable before
+ * the customer has to inspect the much smaller engraved result on the model. */
+function ImagePlacementPreview({ src, image, zone }: { src?: string; image: FaceImageConfig; zone: ImageZone }) {
+  return (
+    <div className="mt-3 rounded-2xl border border-line bg-neutral-100/95 p-3 shadow-sm backdrop-blur-sm max-sm:sticky max-sm:top-2 max-sm:z-20 max-sm:-mx-2 max-sm:mt-2 max-sm:px-2 max-sm:py-2">
+      <div className="mb-2 flex items-center justify-between text-xs text-muted">
+        <span>Vorschau</span><span>Position auf der {zone === "face" ? "Kopfseite" : "Ringseite"}</span>
+      </div>
+      <div className={cx(
+        "relative mx-auto grid h-28 w-full max-w-56 place-items-center overflow-hidden border border-neutral-400/70 bg-[linear-gradient(45deg,#dedede_25%,transparent_25%,transparent_75%,#dedede_75%),linear-gradient(45deg,#dedede_25%,transparent_25%,transparent_75%,#dedede_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px] max-sm:h-20",
+        zone === "face" ? "rounded-full" : "rounded-[45%]",
+      )}>
+        {src && <img src={src} alt="Vorschau Ihres Gravurbilds" className="max-h-full max-w-full object-contain"
+          style={{
+            filter: image.invert ? "invert(1) brightness(1.15) contrast(1.15)" : "brightness(1.15) contrast(1.15)",
+            transform: `translate(${image.x * 100}%, ${image.y * 100}%) scale(${image.zoom}) rotate(${image.rotate}deg)`,
+          }} />}
+      </div>
     </div>
   );
 }

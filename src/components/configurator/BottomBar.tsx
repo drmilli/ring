@@ -156,9 +156,10 @@ export function BottomBar({ prices }: { prices: PriceTable }) {
 
   const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-line px-5 py-3 text-[15px] text-neutral-700 transition hover:border-neutral-400 hover:text-ink max-sm:gap-1.5 max-sm:px-2 max-sm:py-2 max-sm:text-[13px]";
 
-  // On phones and tablets the bar sticks to the bottom of the screen, so price and Add to Cart stay in reach.
+  // On phones and tablets the bar stays fixed at the bottom, clear of the
+  // browser's home indicator. The configurator reserves space for it below.
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[28px] bg-white/85 p-4 sm:gap-4 sm:p-5 max-lg:sticky max-lg:bottom-2 max-lg:z-20 max-lg:bg-white/95 max-lg:shadow-[0_8px_30px_rgba(0,0,0,0.12)] max-lg:backdrop-blur max-sm:gap-2 max-sm:rounded-3xl max-sm:p-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-[28px] bg-white/85 p-4 sm:gap-4 sm:p-5 max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] max-lg:z-30 max-lg:bg-white/95 max-lg:shadow-[0_8px_30px_rgba(0,0,0,0.35)] max-lg:backdrop-blur max-sm:gap-2 max-sm:rounded-3xl max-sm:p-3">
       {modelSelected && <div className="flex items-center gap-2 max-lg:hidden">
         <span className="relative grid h-[68px] w-[60px] place-items-center rounded-2xl bg-ink text-white">
           <ShapeIcon id={config.modelId} className="size-6" />
