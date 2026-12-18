@@ -87,7 +87,7 @@ export function Configurator({ prices }: { prices: PriceTable }) {
   }, [load]);
 
   return (
-    <main id="configurator" className="grid gap-4 px-3 pb-4 pt-5 max-sm:gap-3 max-sm:pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+    <main id="configurator" className="grid gap-4 px-3 pb-4 pt-5 max-lg:pb-56 max-sm:gap-3 max-sm:pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
       <div className="flex min-w-0 flex-col gap-4 max-sm:gap-3">
         {prices.source === "unavailable" && (
           <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
