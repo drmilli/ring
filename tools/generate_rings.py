@@ -36,8 +36,6 @@ import fast_simplification
 import numpy as np
 from skimage.measure import marching_cubes
 
-import utils.transport
-import utils.session
 OUT_DIR = Path(__file__).resolve().parent.parent / "public" / "models"
 
 MM = 0.001          # mm -> metres on export
