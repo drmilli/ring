@@ -70,7 +70,8 @@ export function ShapeIcon({ id, className }: { id: ModelId; className?: string }
 
 /** Only the chosen ring stays visible during customization. */
 export function SelectedRing() {
-  const { config, modelSelected, step, setStep } = useConfigurator();
+  // Once a ring is chosen the customer only sees that ring; "Zurücksetzen" starts over.
+  const { config, modelSelected, step } = useConfigurator();
   if (!modelSelected || step === "model") return null;
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/75 px-4 py-3">
@@ -79,7 +80,6 @@ export function SelectedRing() {
         <div><p className="text-sm font-medium">{MODELS[config.modelId].name}</p>
           <p className="text-xs text-muted">Ringgröße {config.size}</p></div>
       </div>
-      <button type="button" onClick={() => setStep("model")} className="text-sm underline underline-offset-4">Siegelring ändern</button>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function StepMenu({ className }: { className?: string }) {
   const modelSelected = useConfigurator(s => s.modelSelected);
   return (
     <nav aria-label="Konfigurationsschritte" className={cx("flex gap-1", className)}>
-      {STEPS.filter(s => s.available(modelId)).map(s => {
+      {STEPS.filter(s => s.available(modelId) && !(modelSelected && s.id === "model")).map(s => {
         const active = s.id === step;
         return (
           <button key={s.id} type="button" onClick={() => setStep(s.id)} disabled={!modelSelected && s.id !== "size" && s.id !== "model"} aria-current={active ? "step" : undefined}

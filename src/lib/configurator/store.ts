@@ -60,6 +60,8 @@ export const useConfigurator = create<ConfiguratorState>((set, get) => ({
   setStep: step => {
     // Size and ring selection precede customization, including header shortcuts.
     if (step !== "size" && step !== "model" && !get().modelSelected) return;
+    // After choosing a ring the other rings stay out of sight.
+    if (step === "model" && get().modelSelected) return;
     if (!STEPS.find(s => s.id === step)?.available(get().config.modelId)) return;
     set({ step });
     if (step === "engraving") get().requestView(get().engravingZone);

@@ -616,78 +616,115 @@ def face_image_area(model, spec, n=160):
     return (p, np.tile([0.0, 1.0, 0.0], (len(p), 1)), f, uv), extras
 
 
-def outer_radius(spec, theta):
-    """Distance from the finger axis to the outside of the metal, at z = 0."""
+# Side areas: everything seen when looking at the ring from the right (+X) or
+# left (-X), from just above the band text down below up to just under the face.
+SIDE_GRID = 0.2       # mm between rays
+SIDE_MIN_Y = -6.0     # the band text strip covers the bottom of the ring below this
+SIDE_TOP_GAP = 0.7    # keep clear of the face's edge
+SIDE_MIN_NX = 0.35    # how directly a surface must face sideways to be engraved
+
+
+def side_engraving_area(spec, side):
+    """The side of the ring as seen from the right (side=1) or left (side=-1):
+    rays are cast straight at the ring from that side, so the UVs are a flat
+    projection of the side view and a picture keeps its proportions. Only
+    surfaces facing that way are kept (not the rounded edges, top or bottom), so
+    the mesh outline trims a picture to the visible side. u runs upwards on the
+    right and downwards on the left, and v from the front (+Z) to the back: a
+    picture turned a quarter (clockwise on the right, anticlockwise on the left)
+    stands upright when the ring is seen from that side, head up."""
     fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    lo, hi = R_IN + 1.0, R_IN + 15.0
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        inside = fn(np.array([mid * math.cos(theta)]), np.array([mid * math.sin(theta)]), np.array([0.0]))[0] < 0
-        lo, hi = (mid, hi) if inside else (lo, mid)
-    return lo
+    top = spec["H"] - SIDE_TOP_GAP
+    if "stone_drop" in spec:
+        # UN-0091's stone rows sit in the sides just under the face.
+        count, r, pitch = spec["stone_row"]
+        top = spec["H"] - spec["stone_drop"] - r - 1.0
+    ys = np.arange(SIDE_MIN_Y, top + 1e-9, SIDE_GRID)
+    zs = np.arange(-15.0, 15.0 + 1e-9, SIDE_GRID)
+    Y, Z = np.meshgrid(ys, zs, indexing="ij")
+    Y, Z = Y.ravel(), Z.ravel()
 
+    def cast(Y, Z):
+        """Hit point, normal and whether it faces this side, for rays along -X*side."""
+        far, step = 30.0, 0.2
+        hit = np.full(len(Y), np.nan)
+        for d in np.arange(far, 0, -step):
+            new = (fn(side * np.full(len(Y), d), Y, Z) < 0) & np.isnan(hit)
+            hit[new] = d
+            if not np.isnan(hit).any():
+                break
+        ok = ~np.isnan(hit)
+        lo, hi = hit.copy(), hit + step  # lo inside, hi outside
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            inside = fn(side * np.where(ok, mid, far), Y, Z) < 0
+            lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
+        p = np.stack([side * np.where(ok, lo, far), Y, Z], 1)
+        nrm = gradient(fn, p)
+        return p, nrm, ok & (nrm[:, 0] * side > SIDE_MIN_NX)
 
-# The side areas run up the outside of the shank from just above the band
-# strip towards the head. Angles are around the finger axis from +X, upwards.
-SIDE_AREA_DEG = (-25, 38)
+    p, nrm, ok = cast(Y, Z)
+    ny, nz = len(ys), len(zs)
+    okg = ok.reshape(ny, nz)
+    # Keep each column's one stretch of side that contains its middle, so
+    # stray hits (inside the finger hole, under the head) are dropped.
+    keep = np.zeros_like(okg)
+    for i in range(ny):
+        row = okg[i]
+        if not row.any():
+            continue
+        cols = np.where(row)[0]
+        c = cols[np.argmin(np.abs(cols - nz // 2))]
+        a = b = c
+        while a > 0 and row[a - 1]:
+            a -= 1
+        while b < nz - 1 and row[b + 1]:
+            b += 1
+        keep[i, a:b + 1] = True
+    # Move each row's two end points from the grid onto the exact edge of the
+    # side, so the outline is smooth rather than stepped.
+    Zs = Z.reshape(ny, nz).copy()
+    for end_dir in (-1, 1):
+        rows, inner = [], []
+        for i in range(ny):
+            cols = np.where(keep[i])[0]
+            if len(cols):
+                rows.append(i)
+                inner.append(cols[0] if end_dir < 0 else cols[-1])
+        rows, inner = np.array(rows), np.array(inner)
+        lo = zs[inner]                                       # on the side
+        hi = np.clip(lo + end_dir * SIDE_GRID, zs[0], zs[-1])  # off it
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            good = cast(ys[rows], mid)[2]
+            lo, hi = np.where(good, mid, lo), np.where(good, hi, mid)
+        Zs[rows, inner] = lo
+    Z = Zs.ravel()
+    p, nrm, _ = cast(Y, Z)
 
-
-def shank_side_half_width(spec, theta):
-    """Half the width of the shank (along the finger) that is flat enough to
-    engrave: measured halfway through the metal, less the edge rounding."""
-    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    r = (R_IN + outer_radius(spec, theta)) / 2
-    x, y = np.array([r * math.cos(theta)]), np.array([r * math.sin(theta)])
-    lo, hi = 0.0, 20.0
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if fn(x, y, np.array([mid]))[0] < 0 else (lo, mid)
-    return lo - spec.get("rb", RB) - 0.3
-
-
-def side_engraving_area(spec, side, n=73, rows=13):
-    """The outside of the shank on the right (+X, side=1) or left (-X, side=-1),
-    following the shank's outline: narrow near the bottom, wider towards the head.
-    UVs are undistorted: u is distance along the shank, v is distance along the
-    finger, both over the area's bounding size (extras sizeMm), so an image keeps
-    its proportions and the mesh outline trims it. u runs upwards on the right and
-    downwards on the left, and v from the front (+Z) to the back, so a picture
-    turned a quarter (clockwise on the right, anticlockwise on the left) stands
-    upright when the ring is seen from that side, head up."""
-    fn = lambda x, y, z: metal_sdf(spec, x, y, z)
-    a0, a1 = (math.radians(a) for a in SIDE_AREA_DEG)
-    th = np.linspace(a0, a1, n) if side > 0 else np.linspace(math.pi - a1, math.pi - a0, n)
-    hz = np.array([shank_side_half_width(spec, t) for t in th])
-    HZ = hz.max()
-    T = np.repeat(th, rows)
-    Zg = (hz[:, None] * np.linspace(-1, 1, rows)[None, :]).ravel()
-    d = np.stack([np.cos(T), np.sin(T), np.zeros_like(T)], 1)
-    lo = np.full(len(T), R_IN + 1.0)
-    hi = np.full(len(T), R_IN + 15.0)
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        q = d * mid[:, None]
-        inside = fn(q[:, 0], q[:, 1], Zg) < 0
-        lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
-    p = d * lo[:, None]
-    p[:, 2] = Zg
-    nrm = gradient(fn, p)
-    p = p + nrm * 0.03
-    # Distance along the shank, measured on its centre line.
-    centre = p.reshape(n, rows, 3)[:, rows // 2]
-    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(centre, axis=0), axis=1))])
-    L = along[-1]
-    uv = np.stack([np.repeat(along / L, rows), (HZ - Zg) / (2 * HZ)], 1)
+    idx = -np.ones(ny * nz, int)
+    flat = keep.ravel()
+    idx[flat] = np.arange(flat.sum())
     f = []
-    for i in range(n - 1):
-        for j in range(rows - 1):
-            a, b, c, e = i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j
-            f += [(a, b, c), (a, c, e)]
+    for i in range(ny - 1):
+        for j in range(nz - 1):
+            q = [i * nz + j, i * nz + j + 1, (i + 1) * nz + j + 1, (i + 1) * nz + j]
+            if all(flat[k] for k in q):
+                a, b, c, e = (idx[k] for k in q)
+                f += [(a, b, c), (a, c, e)]
     f = np.array(f)
-    # fit: the share of the area's width (along the finger) that is metal at its
-    # middle, so a new picture is sized to show whole there.
-    extras = {"sizeMm": [round(L, 3), round(2 * HZ, 3)], "fit": [1, round(float(hz[n // 2] / HZ), 3)]}
-    return (p, nrm, orient_to(p, f, nrm[f].mean(axis=1)), uv), extras
+    p = p + nrm * 0.03
+    P, N, Yk, Zk = p[flat], nrm[flat], Y[flat], Z[flat]
+    y0, y1, z0, z1 = Yk.min(), Yk.max(), Zk.min(), Zk.max()
+    u = (Yk - y0) / (y1 - y0) if side > 0 else (y1 - Yk) / (y1 - y0)
+    uv = np.stack([u, (z1 - Zk) / (z1 - z0)], 1)
+    # fit: share of the width (along the finger) that is metal halfway up, so a
+    # new picture is sized to show whole there.
+    mid = keep[np.argmin(np.abs(ys - (y0 + y1) / 2))]
+    fv = (mid.sum() * SIDE_GRID) / (z1 - z0)
+    extras = {"sizeMm": [round(float(y1 - y0), 3), round(float(z1 - z0), 3)],
+              "fit": [0.9, round(float(min(1.0, fv)), 3)]}
+    return (P, N, orient_to(P, f, N[f].mean(axis=1)), uv), extras
 
 
 def band_engraving_area(spec, th=None, hz=None):
